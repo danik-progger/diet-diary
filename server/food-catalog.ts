@@ -11,6 +11,9 @@ function normalize(name: string) {
 const aliases = new Map([
   ["banana", 2709224],
   ["apple", 2709215],
+  ["yogurt", 2705414],
+  ["plain yogurt", 2705417],
+  ["granola", 2708461],
   ["rice", 2708408],
   ["white rice", 2708408],
   ["cooked white rice", 2708408],

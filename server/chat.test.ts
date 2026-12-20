@@ -15,7 +15,7 @@ function submit(message: string, images: string[] = [], origin = "http://localho
 test("estimates a meal from text and two photos using local Ollama", async () => {
   let estimate: object = {
     reply: "Assuming one medium serving.",
-    portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], label: null,
+    portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], labels: [],
   };
   const upstream = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
     done: true,
@@ -39,11 +39,11 @@ test("estimates a meal from text and two photos using local Ollama", async () =>
     });
     expect((await submit("", photos)).status).toBe(200);
 
-    estimate = { reply: "What was the portion?", portions: [], label: null };
+    estimate = { reply: "What was the portion?", portions: [], labels: [] };
     expect(await (await submit("A bowl")).json()).toEqual({ reply: "What was the portion?", meal: null });
-    estimate = { reply: "Invalid portion", portions: [{ food: "rice", grams: -1 }], label: null };
+    estimate = { reply: "Invalid portion", portions: [{ food: "rice", grams: -1 }], labels: [] };
     expect((await submit("Rice")).status).toBe(502);
-    estimate = { reply: "", portions: [{ food: "unrecognized dish", grams: 100 }], label: null };
+    estimate = { reply: "", portions: [{ food: "unrecognized dish", grams: 100 }], labels: [] };
     expect((await (await submit("Mystery dish")).json()).meal).toBeNull();
 
     for (let run = 0; run < 2; run++) {
@@ -72,7 +72,7 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
   const images = ["data:image/jpeg;base64,/9j/2Q==", "data:image/jpeg;base64,/9j/4A=="];
   const upstream = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
     choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
-      reply: "Estimated portions.", portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], label: null,
+      reply: "Estimated portions.", portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], labels: [],
     }) } }],
   }));
 
@@ -104,7 +104,10 @@ test("configured OpenAI provider receives photos and uses readable label totals"
     choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
       reply: "One labeled serving.",
       portions: [],
-      label: { name: "Yogurt", calories: 140, protein: 12, carbs: 13, fat: 4 },
+      labels: [
+        { name: "Yogurt", servings: 1, calories: 140, protein: 12, carbs: 13, fat: 4 },
+        { name: "Granola", servings: 1, calories: null, protein: 5, carbs: 30, fat: 10 },
+      ],
     }) } }],
   }));
   try {
@@ -116,7 +119,7 @@ test("configured OpenAI provider receives photos and uses readable label totals"
     expect(response.status).toBe(200);
     const result = await response.json();
     expect(result.source).toBe("label");
-    expect(getCalories(result.meal)).toBe(140);
+    expect(getCalories(result.meal)).toBe(370);
     const [endpoint, init] = upstream.mock.calls[0];
     expect(endpoint).toBe("https://api.openai.com/v1/chat/completions");
     expect(JSON.parse(String(init?.body)).messages[1].content[1].type).toBe("image_url");

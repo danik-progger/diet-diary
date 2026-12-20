@@ -1,11 +1,11 @@
-import { createMeal, isMealImages } from "../src/scripts/nutrition.js";
+import { createMeal, getCalories, isMealImages } from "../src/scripts/nutrition.js";
 
 import { calculatePortions, measuredPortions } from "./food-catalog.js";
 
 const mealEstimateSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["reply", "portions", "label"],
+  required: ["reply", "portions", "labels"],
   properties: {
     reply: { type: "string" },
     portions: {
@@ -17,22 +17,21 @@ const mealEstimateSchema = {
         properties: { food: { type: "string" }, grams: { type: "number" } },
       },
     },
-    label: {
-      anyOf: [
-        { type: "null" },
-        {
-          type: "object",
-          additionalProperties: false,
-          required: ["name", "calories", "protein", "carbs", "fat"],
-          properties: {
-            name: { type: "string" },
-            calories: { type: "number" },
-            protein: { type: "number" },
-            carbs: { type: "number" },
-            fat: { type: "number" },
-          },
+    labels: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["name", "servings", "calories", "protein", "carbs", "fat"],
+        properties: {
+          name: { type: "string" },
+          servings: { type: "number" },
+          calories: { type: ["number", "null"] },
+          protein: { type: "number" },
+          carbs: { type: "number" },
+          fat: { type: "number" },
         },
-      ],
+      },
     },
   },
 };
@@ -43,8 +42,8 @@ Prefer familiar names like "mashed potatoes", "coleslaw", "grilled chicken breas
 Keep relevant preparation details. Count different views of the same meal only once. Use supplied weights over visual estimates.
 Do not invent hidden ingredients, serving counts, or nutrition numbers. For photos use typical portions when plausible and say that they are estimated.
 If a food or portion cannot reasonably be identified, return an empty portions list and ask a concise follow-up in reply.
-Set label to null unless exact calories and all three macros for the entire consumed portion are readable or explicitly provided.
-For multiple labeled servings, use label only if the complete totals and amounts consumed are unambiguous. Never estimate any label value.
+If every consumed food has an explicit nutrition label with all three readable macros, return one labels entry per food with the printed per-serving values and servings consumed. Leave portions empty for fully labeled meals.
+Use null for calories if they are absent. Never guess label values. Otherwise leave labels empty and identify foods by weight.
 Briefly explain assumptions or ask for clarification in reply, in the user's language when possible. Never claim the meal was saved.`;
 
 type HostedProvider = { key: string; provider: "groq" | "openai" };
@@ -136,14 +135,22 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
     if (typeof estimate?.reply !== "string" || estimate.reply.length > 2000 ||
       !Array.isArray(estimate.portions) || estimate.portions.length > 12) throw new Error("Invalid estimate");
 
-    const { reply, portions, label } = estimate;
-    if (label && typeof label.name === "string" && label.name.trim() &&
-      [label.calories, label.protein, label.carbs, label.fat].every((value) => Number.isFinite(value) && value >= 0) &&
-      label.calories <= 10_000 && [label.protein, label.carbs, label.fat].every((value) => value <= 2500)) {
-      const meal = createMeal({
-        type: "Snack", description: label.name, calories: label.calories,
-        protein: label.protein, carbs: label.carbs, fat: label.fat,
-      });
+    const { reply, portions, labels } = estimate;
+    if (!portions.length && Array.isArray(labels) && labels.length > 0 && labels.length <= 12 &&
+      labels.every((item) => item && typeof item.name === "string" && item.name.trim() && item.name.length <= 120 &&
+        Number.isFinite(item.servings) && item.servings > 0 && item.servings <= 50 &&
+        (item.calories === null || (Number.isFinite(item.calories) && item.calories >= 0 && item.calories <= 10_000)) &&
+        [item.protein, item.carbs, item.fat].every((value) => Number.isFinite(value) && value >= 0 && value <= 2500))) {
+      const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+      const descriptions: string[] = [];
+      for (const { name, servings, calories, protein, carbs, fat } of labels) {
+        totals.calories += servings * (calories ?? getCalories({ protein, carbs, fat }));
+        totals.protein += servings * protein;
+        totals.carbs += servings * carbs;
+        totals.fat += servings * fat;
+        descriptions.push(`${name} (${servings} serving${servings === 1 ? "" : "s"})`);
+      }
+      const meal = createMeal({ ...totals, type: "Snack", description: descriptions.join(", ").slice(0, 500) });
       if (meal) return Response.json({ reply, meal, source: "label" });
     }
 
