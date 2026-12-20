@@ -70,17 +70,13 @@ function App() {
     function fitViewport() {
       if (!viewport || !shell) return;
       shell.style.setProperty("--chat-viewport-height", `${viewport.height}px`);
-      shell.style.setProperty("--chat-viewport-top", `${viewport.offsetTop}px`);
     }
 
     fitViewport();
     viewport.addEventListener("resize", fitViewport);
-    viewport.addEventListener("scroll", fitViewport);
     return () => {
       viewport.removeEventListener("resize", fitViewport);
-      viewport.removeEventListener("scroll", fitViewport);
       shell.style.removeProperty("--chat-viewport-height");
-      shell.style.removeProperty("--chat-viewport-top");
     };
   }, [isChatView]);
 
