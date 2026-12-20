@@ -50,6 +50,7 @@ function App() {
   const [statsEndDayKey, setStatsEndDayKey] = useState(mealDayKey);
   const [editingMeal, setEditingMeal] = useState<Meal | null | undefined>();
   const [addingKind, setAddingKind] = useState<MealKind | undefined>();
+  const shellRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const settingsDialogRef = useRef<HTMLDialogElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -57,7 +58,31 @@ function App() {
   const summary = getDailySummary(meals, dailyGoal);
   const logState = getLogState(mealDayKey, meals, todayDayKey);
   const dayTitle = mealDayKey === todayDayKey ? "Today" : formatDayLabel(mealDayKey);
+  const isChatView = !isStatsView && activeSection === "chat";
   const headerTitle = isStatsView ? formatStatsRange(statsEndDayKey) : activeSection === "chat" ? "Chat" : dayTitle;
+
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = shellRef.current;
+    if (!isChatView || !viewport || !shell) return;
+
+    // The visible viewport shrinks for the iOS keyboard even when 100dvh does not.
+    function fitViewport() {
+      if (!viewport || !shell) return;
+      shell.style.setProperty("--chat-viewport-height", `${viewport.height}px`);
+      shell.style.setProperty("--chat-viewport-top", `${viewport.offsetTop}px`);
+    }
+
+    fitViewport();
+    viewport.addEventListener("resize", fitViewport);
+    viewport.addEventListener("scroll", fitViewport);
+    return () => {
+      viewport.removeEventListener("resize", fitViewport);
+      viewport.removeEventListener("scroll", fitViewport);
+      shell.style.removeProperty("--chat-viewport-height");
+      shell.style.removeProperty("--chat-viewport-top");
+    };
+  }, [isChatView]);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -151,7 +176,7 @@ function App() {
   }
 
   return (
-    <div class={`app-shell${isStatsView ? " app-shell--stats" : ""}`}>
+    <div ref={shellRef} class={`app-shell${isStatsView ? " app-shell--stats" : isChatView ? " app-shell--chat" : ""}`}>
       <Header
         title={headerTitle}
         theme={theme}
@@ -216,7 +241,7 @@ function App() {
             <p>This section is coming soon.</p>
           </section>}
         </div>}
-        <div hidden={isStatsView || activeSection !== "chat"}>
+        <div class="chat-view__content" hidden={!isChatView}>
           <ChatSection onSaveMeal={saveChatMeal} />
         </div>
       </main>

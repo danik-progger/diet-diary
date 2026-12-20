@@ -15,13 +15,13 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
   const [error, setError] = useState("");
   const messageInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
-  const latest = useRef<HTMLDivElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
   const clarification = useRef<ChatInput | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (turns.length) latest.current?.scrollIntoView({ block: "nearest" });
+    if (turns.length && messages.current) messages.current.scrollTop = messages.current.scrollHeight;
   }, [turns.length]);
 
   async function send() {
@@ -78,7 +78,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
 
   return (
     <section class="chat-screen" aria-label="Meal tracking chat">
-      <div class="chat-screen__messages" role="log" aria-label="Meal chat messages">
+      <div ref={messages} class="chat-screen__messages" tabIndex={0} role="log" aria-label="Meal chat messages">
         <article class="chat-message chat-message--coach">
           <p>Describe what you ate or attach up to two photos. Include amounts if you know them.</p>
         </article>
@@ -101,12 +101,11 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
             </>}
           </article>
         </div>)}
-        <div ref={latest} />
       </div>
-      {images.map((photo, index) => <div class="chat-attachment" key={index}>
+      {images.length > 0 && <div class="chat-attachments">{images.map((photo, index) => <div class="chat-attachment" key={index}>
         <img class="chat-photo" src={photo} alt={`Photo ${index + 1} ready to send`} />
         <button class="chat-composer__add" type="button" aria-label={`Remove photo ${index + 1}`} disabled={busy || attaching} onClick={() => setImages((current) => current.filter((_, position) => index !== position))}><X aria-hidden="true" size={20} /></button>
-      </div>)}
+      </div>)}</div>}
       {(busy || attaching) && <p role="status">{busy ? "Estimating meal…" : "Preparing photo…"}</p>}
       {error && <p role="alert">{error}</p>}
       <form class="chat-composer" aria-label="Submit a meal for estimation" action="/api/chat" method="post" onSubmit={(event) => { event.preventDefault(); void send(); }}>
