@@ -137,13 +137,19 @@ function App() {
     } catch {
       return;
     }
+    const protein = Number(formData.get("protein"));
+    const carbs = Number(formData.get("carbs"));
+    const fat = Number(formData.get("fat"));
+    const calories = editingMeal && editingMeal.protein === protein && editingMeal.carbs === carbs && editingMeal.fat === fat
+      ? editingMeal.calories : undefined;
     const meal = createMeal({
       type: String(formData.get("type") ?? ""),
       description: String(formData.get("description") ?? ""),
       images: images as string[],
-      protein: Number(formData.get("protein")),
-      carbs: Number(formData.get("carbs")),
-      fat: Number(formData.get("fat")),
+      protein,
+      carbs,
+      fat,
+      calories,
     });
 
     if (!meal) {

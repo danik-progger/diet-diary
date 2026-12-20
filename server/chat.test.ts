@@ -15,7 +15,7 @@ function submit(message: string, images: string[] = [], origin = "http://localho
 test("estimates a meal from text and two photos using local Ollama", async () => {
   let estimate: object = {
     reply: "Assuming one medium serving.",
-    description: "Rice and chicken", protein: 30, carbs: 50, fat: 10,
+    portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], label: null,
   };
   const upstream = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
     done: true,
@@ -26,7 +26,7 @@ test("estimates a meal from text and two photos using local Ollama", async () =>
   try {
     const textResponse = await submit("Lunch was rice and chicken");
     expect(textResponse.status).toBe(200);
-    expect(getCalories((await textResponse.json()).meal)).toBe(410);
+    expect(getCalories((await textResponse.json()).meal)).toBe(419);
 
     const photos = ["/9j/2Q==", "/9j/4A=="].map((data) => `data:image/jpeg;base64,${data}`);
     const combinedResponse = await submit("A bowl of chicken and rice", photos);
@@ -39,10 +39,18 @@ test("estimates a meal from text and two photos using local Ollama", async () =>
     });
     expect((await submit("", photos)).status).toBe(200);
 
-    estimate = { reply: "What was the portion?", description: "", protein: 0, carbs: 0, fat: 0 };
+    estimate = { reply: "What was the portion?", portions: [], label: null };
     expect(await (await submit("A bowl")).json()).toEqual({ reply: "What was the portion?", meal: null });
-    estimate = { reply: "Invalid macros", description: "Rice", protein: -1, carbs: 20, fat: 0 };
+    estimate = { reply: "Invalid portion", portions: [{ food: "rice", grams: -1 }], label: null };
     expect((await submit("Rice")).status).toBe(502);
+    estimate = { reply: "", portions: [{ food: "unrecognized dish", grams: 100 }], label: null };
+    expect((await (await submit("Mystery dish")).json()).meal).toBeNull();
+
+    for (let run = 0; run < 2; run++) {
+      const direct = await (await submit("100 g chicken breast, 200 g white rice")).json();
+      expect(direct.source).toBe("usda");
+      expect(direct.meal).toMatchObject({ calories: 419, protein: 35.5, carbs: 56, fat: 4.1 });
+    }
     expect((await submit("")).status).toBe(400);
     expect((await submit("", [...photos, photos[0]])).status).toBe(400);
     expect((await submit("", ["https://example.com/image.jpg"])).status).toBe(400);
@@ -51,7 +59,7 @@ test("estimates a meal from text and two photos using local Ollama", async () =>
     expect((await submit("Rice")).status).toBe(503);
     upstream.mockRejectedValueOnce(new Error("Connection refused"));
     expect((await submit("Rice")).status).toBe(503);
-    expect(upstream).toHaveBeenCalledTimes(7);
+    expect(upstream).toHaveBeenCalledTimes(8);
   } finally {
     upstream.mockRestore();
   }
@@ -64,7 +72,7 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
   const images = ["data:image/jpeg;base64,/9j/2Q==", "data:image/jpeg;base64,/9j/4A=="];
   const upstream = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
     choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
-      reply: "Estimated portions.", description: "Chicken and rice", protein: 30, carbs: 50, fat: 10,
+      reply: "Estimated portions.", portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], label: null,
     }) } }],
   }));
 
@@ -75,7 +83,7 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
       body: JSON.stringify({ message: "Chicken and rice", images }),
     }));
     expect(result.status).toBe(200);
-    expect(getCalories((await result.json()).meal)).toBe(410);
+    expect(getCalories((await result.json()).meal)).toBe(419);
     const [target, init] = upstream.mock.calls[0];
     expect(target).toBe("https://api.groq.com/openai/v1/chat/completions");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-key");
@@ -88,5 +96,31 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
     upstream.mockRestore();
     if (previousKey === undefined) delete process.env.GROQ_API_KEY;
     else process.env.GROQ_API_KEY = previousKey;
+  }
+});
+
+test("configured OpenAI provider receives photos and uses readable label totals", async () => {
+  const upstream = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
+    choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
+      reply: "One labeled serving.",
+      portions: [],
+      label: { name: "Yogurt", calories: 140, protein: 12, carbs: 13, fat: 4 },
+    }) } }],
+  }));
+  try {
+    const response = await estimateMeal(new Request(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "", images: ["data:image/jpeg;base64,/9j/2Q=="] }),
+    }), { provider: "openai", key: "test-key" });
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.source).toBe("label");
+    expect(getCalories(result.meal)).toBe(140);
+    const [endpoint, init] = upstream.mock.calls[0];
+    expect(endpoint).toBe("https://api.openai.com/v1/chat/completions");
+    expect(JSON.parse(String(init?.body)).messages[1].content[1].type).toBe("image_url");
+  } finally {
+    upstream.mockRestore();
   }
 });

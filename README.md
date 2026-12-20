@@ -23,6 +23,10 @@ Run `bun run serve` in a second terminal alongside `bun run dev`. In **Chat**, d
 
 On Vercel, add a free-tier Groq API key as a sensitive `GROQ_API_KEY` environment variable in Preview and Production. The server sends meal text and photos to Groq’s Qwen 3.8 27B model for estimation, subject to Groq’s free quota.
 
+For higher hosted limits, set a sensitive `OPENAI_API_KEY` in Vercel. When configured, it takes precedence over Groq, and the server sends meal text and photos to GPT-4.1 mini. The API has separate limits and billing. Eligible ChatGPT plans can claim [OpenAI API credits](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions).
+
+The bundled U.S. Department of Agriculture [FoodData Central](https://fdc.nal.usda.gov/download-datasets/) FNDDS 2021–2023 catalog supplies calories and macros per 100 g. Enter measured portions such as `100 g chicken breast, 200 g white rice` to look up supported foods without calling a model. For photos, the model identifies foods and estimates their weights before the server calculates nutrition. Readable nutrition labels can supply values directly. The browser caches up to 30 successful estimates for identical submissions, using a digest of the inputs as the lookup key.
+
 For a self-hosted deployment with chat, run `bun run build` and `bun run serve`. The Bun server serves both the built app and the chat API on loopback port 1421 by default. Put it behind a private HTTPS reverse proxy with access control and preserve the original Host header. Static hosting alone supports manual tracking only.
 
 Ollama runs on the same computer as the Bun server. The model runs locally without an API key or per-request fees. Keep Ollama running while using chat. Photo-based portions are approximate. The diary stores confirmed meal estimates locally. Chat messages and photos are kept in memory until you reload or close the app.

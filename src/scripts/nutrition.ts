@@ -15,6 +15,7 @@ export interface NutritionValues extends MacroValues {
 export interface Meal extends MacroValues {
   id: string;
   type: MealKind;
+  calories?: number;
   description?: string;
   images?: string[];
 }
@@ -37,7 +38,8 @@ export function formatAmount(value: number) {
   return formatter.format(value);
 }
 
-export function getCalories(values: MacroValues) {
+export function getCalories(values: MacroValues & { calories?: number }) {
+  if (values.calories !== undefined) return values.calories;
   return values.protein * caloriesPerGram.protein + values.carbs * caloriesPerGram.carbs + values.fat * caloriesPerGram.fat;
 }
 
@@ -73,6 +75,7 @@ export function createMeal(input: Omit<Meal, "id" | "type"> & { type: string }):
   const values = [input.protein, input.carbs, input.fat];
 
   if (!mealKinds.includes(input.type as MealKind) || values.some((value) => !Number.isFinite(value) || value < 0) ||
+    (input.calories !== undefined && (!Number.isFinite(input.calories) || input.calories < 0)) ||
     (input.description !== undefined && (typeof input.description !== "string" || input.description.length > 500)) ||
     (input.images !== undefined && !isMealImages(input.images))) {
     return null;
@@ -169,6 +172,7 @@ function isMeal(value: unknown): value is Meal {
   return (
     typeof meal.id === "string" &&
     mealKinds.includes(meal.type) &&
+    (meal.calories === undefined || (Number.isFinite(meal.calories) && meal.calories >= 0)) &&
     (meal.description === undefined || (typeof meal.description === "string" && meal.description.length <= 500)) &&
     (meal.images === undefined || isMealImages(meal.images)) &&
     isMacroValues(meal)

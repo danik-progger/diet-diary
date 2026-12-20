@@ -1,21 +1,55 @@
 import { createMeal, isMealImages } from "../src/scripts/nutrition.js";
 
+import { calculatePortions, measuredPortions } from "./food-catalog.js";
+
 const mealEstimateSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["description", "protein", "carbs", "fat", "reply"],
+  required: ["reply", "portions", "label"],
   properties: {
-    description: { type: "string" },
-    protein: { type: "number" },
-    carbs: { type: "number" },
-    fat: { type: "number" },
     reply: { type: "string" },
+    portions: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["food", "grams"],
+        properties: { food: { type: "string" }, grams: { type: "number" } },
+      },
+    },
+    label: {
+      anyOf: [
+        { type: "null" },
+        {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "calories", "protein", "carbs", "fat"],
+          properties: {
+            name: { type: "string" },
+            calories: { type: "number" },
+            protein: { type: "number" },
+            carbs: { type: "number" },
+            fat: { type: "number" },
+          },
+        },
+      ],
+    },
   },
 };
 
-const instructions = "You are a food diary assistant. Estimate total protein, carbohydrate, and fat in grams for the entire meal described or shown. Use any provided quantities or nutrition label. Name the foods and estimated portions in the description (at most 500 characters). Briefly state the main portion or ingredient assumptions in reply, in the user's language when possible. The diary calculates calories from macros. If food or portion cannot be reasonably identified, or the user is asking about something other than logging a meal, return an empty description with zero grams and ask for details in reply. If you can estimate the meal, always return a non-empty description and put the combined total grams in the numeric fields. Never claim an entry has been saved. Use the description and all photos together. Count repeated views of the same food only once. If the user provides exact portions, use them.";
+const instructions = `Identify the food and edible grams of the entire meal, for lookup in USDA FoodData Central.
+Return an entry for each visible component with a short, generic English food name and grams.
+Prefer familiar names like "mashed potatoes", "coleslaw", "grilled chicken breast", or "white rice".
+Keep relevant preparation details. Count different views of the same meal only once. Use supplied weights over visual estimates.
+Do not invent hidden ingredients, serving counts, or nutrition numbers. For photos use typical portions when plausible and say that they are estimated.
+If a food or portion cannot reasonably be identified, return an empty portions list and ask a concise follow-up in reply.
+Set label to null unless exact calories and all three macros for the entire consumed portion are readable or explicitly provided.
+For multiple labeled servings, use label only if the complete totals and amounts consumed are unambiguous. Never estimate any label value.
+Briefly explain assumptions or ask for clarification in reply, in the user's language when possible. Never claim the meal was saved.`;
 
-export async function estimateMeal(request: Request, groqKey?: string) {
+type HostedProvider = { key: string; provider: "groq" | "openai" };
+
+export async function estimateMeal(request: Request, hosted?: HostedProvider | null) {
   const error = (message: string, status: number) => Response.json({ error: message }, { status });
   if (request.method !== "POST") return error("Use POST to submit a meal.", 405);
   const origin = request.headers.get("origin");
@@ -34,24 +68,35 @@ export async function estimateMeal(request: Request, groqKey?: string) {
     return error("Describe a meal or attach a photo.", 400);
   }
 
+  const images = [...new Set(input.images)];
+  const measured = !images.length && measuredPortions(input.message.trim());
+  if (measured) {
+    const result = calculatePortions(measured, true);
+    if (result.meal) return Response.json({ reply: "", meal: result.meal, source: "usda" });
+  }
+
+  if (hosted === null) return error("Hosted meal analysis needs an API key.", 503);
+
   const message = input.message.trim() || "Estimate the meal shown in these photos.";
+  const openai = hosted?.provider === "openai";
   try {
-    const response = await (groqKey
-      ? fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const response = await (hosted
+      ? fetch(openai ? "https://api.openai.com/v1/chat/completions" : "https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + groqKey },
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + hosted.key },
         signal: AbortSignal.timeout(60_000),
         body: JSON.stringify({
-          model: "qwen/qwen3.8-27b",
+          model: openai ? "gpt-4.1-mini" : "qwen/qwen3.8-27b",
+          temperature: 0,
           messages: [
             { role: "system", content: instructions },
             { role: "user", content: [
               { type: "text", text: message },
-              ...input.images.map((url) => ({ type: "image_url", image_url: { url } })),
+              ...images.map((url) => ({ type: "image_url", image_url: { url } })),
             ] },
           ],
           max_completion_tokens: 1000,
-          reasoning_effort: "none",
+          ...(openai ? {} : { reasoning_effort: "none" }),
           response_format: { type: "json_schema", json_schema: { name: "meal_estimate", strict: true, schema: mealEstimateSchema } },
         }),
       })
@@ -66,14 +111,14 @@ export async function estimateMeal(request: Request, groqKey?: string) {
           options: { temperature: 0, num_predict: 600 },
           messages: [
             { role: "system", content: instructions },
-            { role: "user", content: message, images: input.images.map((image) => image.slice("data:image/jpeg;base64,".length)) },
+            { role: "user", content: message, images: images.map((image) => image.slice("data:image/jpeg;base64,".length)) },
           ],
         }),
       })).catch(() => null);
-    if (groqKey && !response?.ok) {
+    if (hosted && !response?.ok) {
       if (response?.status === 429) return error("The hosted model is at its request limit. Try again later.", 429);
       if (response?.status === 403 || response?.status === 402) {
-        console.warn("Groq rejected the request", response.status, (await response.json().catch(() => null))?.error?.type);
+        console.warn("Meal provider rejected the request", response.status, (await response.json().catch(() => null))?.error?.type);
       }
       return error("The hosted meal estimator is unavailable. Try again shortly.", 503);
     }
@@ -83,20 +128,37 @@ export async function estimateMeal(request: Request, groqKey?: string) {
 
     const result = await response.json();
     const completion = result.choices?.[0];
-    const content = groqKey
+    const content = hosted
       ? completion?.finish_reason === "stop" && completion.message?.content
       : result.done === true && result.done_reason !== "length" && result.message?.content;
     if (typeof content !== "string") throw new Error("Incomplete estimate");
     const estimate = JSON.parse(content);
-    if (typeof estimate?.reply !== "string" || !estimate.reply.trim() ||
-      estimate.reply.length > 2000) throw new Error("Invalid estimate");
-    const { reply, description, protein, carbs, fat } = estimate;
-    if (description === "" && protein === 0 && carbs === 0 && fat === 0) return Response.json({ reply, meal: null });
-    const meal = createMeal({ type: "Snack", description, protein, carbs, fat });
-    if (!meal || !meal.description || [meal.protein, meal.carbs, meal.fat].some((grams) => grams > 10_000)) {
-      throw new Error("Invalid meal");
+    if (typeof estimate?.reply !== "string" || estimate.reply.length > 2000 ||
+      !Array.isArray(estimate.portions) || estimate.portions.length > 12) throw new Error("Invalid estimate");
+
+    const { reply, portions, label } = estimate;
+    if (label && typeof label.name === "string" && label.name.trim() &&
+      [label.calories, label.protein, label.carbs, label.fat].every((value) => Number.isFinite(value) && value >= 0) &&
+      label.calories <= 10_000 && [label.protein, label.carbs, label.fat].every((value) => value <= 2500)) {
+      const meal = createMeal({
+        type: "Snack", description: label.name, calories: label.calories,
+        protein: label.protein, carbs: label.carbs, fat: label.fat,
+      });
+      if (meal) return Response.json({ reply, meal, source: "label" });
     }
-    return Response.json({ reply, meal });
+
+    if (!portions.every((portion) => portion && typeof portion.food === "string" &&
+      portion.food.trim() && portion.food.length <= 120 &&
+      Number.isFinite(portion.grams) && portion.grams > 0 && portion.grams <= 5000)) {
+      throw new Error("Invalid portions");
+    }
+    if (!portions.length) return Response.json({ reply: reply || "What food and portion did you have?", meal: null });
+    const { meal, unmatched } = calculatePortions(portions);
+    if (!meal) return Response.json({
+      reply: `I couldn’t verify nutrition for ${unmatched.join(", ")}. Can you confirm the food or share its nutrition label?`,
+      meal: null,
+    });
+    return Response.json({ reply, meal, source: "usda" });
   } catch {
     return error("I couldn't estimate this meal. Try again with a clear photo or a short description.", 502);
   }

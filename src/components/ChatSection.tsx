@@ -4,7 +4,23 @@ import { createMeal, formatAmount, getCalories, type Meal } from "../scripts/nut
 import { prepareImage } from "../scripts/prepareImage";
 
 type ChatInput = { message: string; images: string[] };
-type Turn = ChatInput & { reply: string; meal: Meal | null; saved: boolean };
+type Estimate = { reply: string; meal: Meal | null; source?: "usda" | "label" };
+type Turn = ChatInput & Estimate & { saved: boolean; pending?: boolean; error?: string };
+const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v1";
+
+async function estimateKey({ message, images }: ChatInput) {
+  const input = new TextEncoder().encode(JSON.stringify([message.trim(), [...new Set(images)].sort()]));
+  const digest = await crypto.subtle.digest("SHA-256", input);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function readEstimateCache(): [string, Estimate][] {
+  try {
+    const cache = JSON.parse(localStorage.getItem(estimateCacheKey) ?? "[]");
+    if (Array.isArray(cache)) return cache;
+  } catch { /* The estimate remains available when storage is blocked. */ }
+  return [];
+}
 
 export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }) => {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -22,10 +38,11 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (turns.length && messages.current) messages.current.scrollTop = messages.current.scrollHeight;
-  }, [turns.length]);
+  }, [turns.length, busy]);
 
-  async function send() {
-    const draft = { message: message.trim(), images };
+  async function send(retryIndex?: number) {
+    const previous = retryIndex === undefined ? null : turns[retryIndex];
+    const draft = previous ? { message: previous.message, images: previous.images } : { message: message.trim(), images };
     if (request.current || attaching) return;
     if (!draft.message && !draft.images.length) {
       setError("Describe a meal or attach a photo.");
@@ -38,28 +55,54 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
       images: draft.images.length ? draft.images : prior?.images ?? [],
     };
     const controller = new AbortController();
+    const position = retryIndex ?? turns.length;
+    const pending: Turn = { ...draft, reply: "", meal: null, saved: false, pending: true };
+    const finish = (change: Partial<Turn>) => setTurns((current) =>
+      current.map((turn, index) => index === position ? { ...turn, ...change, pending: false } : turn));
+
     request.current = controller;
     setBusy(true);
     setError("");
+    setTurns((current) => retryIndex === undefined
+      ? [...current, pending]
+      : current.map((turn, index) => index === position ? pending : turn));
+    if (retryIndex === undefined) {
+      setMessage("");
+      setImages([]);
+    }
 
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-        signal: controller.signal,
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(result?.error ?? "Meal chat is unavailable. Try again.");
+      const key = await estimateKey(input).catch(() => null);
+      if (controller.signal.aborted) return;
+      const cache = key ? readEstimateCache() : [];
+      const cached = cache.find((entry) => Array.isArray(entry) && entry[0] === key)?.[1];
+      let result = cached;
+      if (!result) {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+          signal: controller.signal,
+        });
+        result = await response.json().catch(() => null);
+        if (!response.ok) {
+          const failure = result as { error?: string } | undefined;
+          throw new Error(failure?.error ?? "Meal chat is unavailable. Try again.");
+        }
+      }
       if (typeof result?.reply !== "string" || !("meal" in result)) throw new Error("The estimate could not be read. Try again.");
       const meal = result.meal === null ? null : createMeal(result.meal ?? {});
       if (result.meal !== null && !meal) throw new Error("The estimate could not be read. Try again.");
-      setTurns((current) => [...current, { ...draft, reply: result.reply, meal, saved: false }]);
+      const estimate = { reply: result.reply, meal, source: result.source };
+      if (meal && key && !cached) {
+        try {
+          localStorage.setItem(estimateCacheKey, JSON.stringify([[key, estimate], ...cache].slice(0, 30)));
+        } catch { /* Storage is optional. */ }
+      }
+      finish(estimate);
       clarification.current = meal ? null : input;
-      setMessage("");
-      setImages([]);
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Try again.");
+      if (!controller.signal.aborted) finish({ error: failure instanceof Error ? failure.message : "Try again." });
     } finally {
       request.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -88,9 +131,16 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
           </div>}
           {turn.message && <div class="chat-message"><p>{turn.message}</p></div>}
           <article class="chat-answer">
+            {turn.pending && <p class="chat-loading" role="status"><span aria-hidden="true" /> Analyzing meal…</p>}
+            {turn.error && <>
+              <p role="alert">{turn.error}</p>
+              {index === turns.length - 1 && <button class="chat-log-meal" type="button" disabled={busy || attaching} onClick={() => void send(index)}>Retry</button>}
+            </>}
+            {!turn.pending && !turn.error && <div class="chat-result">
             {!turn.meal && <p>{turn.reply}</p>}
             {turn.meal && <>
               <p>{turn.meal.description}</p>
+              {turn.reply && <p class="chat-result__note">{turn.reply}</p>}
               <div class="chat-message__estimate">
                 <strong>≈ {formatAmount(getCalories(turn.meal))} kcal</strong>
                 <ul class="chat-macros">
@@ -99,10 +149,12 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
                   <li>{formatAmount(turn.meal.fat)} g fat</li>
                 </ul>
               </div>
+              {turn.source && <p class="chat-result__note">{turn.source === "usda" ? "Nutrition data from USDA FoodData Central" : "Nutrition data from the label"}</p>}
               <button class="chat-log-meal" type="button" disabled={turn.saved} onClick={() => turn.meal && save(turn.meal)}>
                 {turn.saved ? "Added to today" : `Log as ${turn.meal.type.toLowerCase()} today`}
               </button>
             </>}
+            </div>}
           </article>
         </div>)}
       </div>
@@ -110,7 +162,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
         <img class="chat-photo" src={photo} alt={`Photo ${index + 1} ready to send`} />
         <button class="chat-composer__add" type="button" aria-label={`Remove photo ${index + 1}`} disabled={busy || attaching} onClick={() => setImages((current) => current.filter((_, position) => index !== position))}><X aria-hidden="true" size={20} /></button>
       </div>)}</div>}
-      {(busy || attaching) && <p role="status">{busy ? "Estimating meal…" : "Preparing photo…"}</p>}
+      {attaching && <p role="status">Preparing photo…</p>}
       {error && <p role="alert">{error}</p>}
       <form class="chat-composer" aria-label="Submit a meal for estimation" action="/api/chat" method="post" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <input ref={photoInput} name="images" type="file" accept="image/*" multiple hidden onChange={async ({ currentTarget }) => {

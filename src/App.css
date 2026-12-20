@@ -178,6 +178,25 @@ html:has(.app-shell--chat) body {
 .chat-log-meal:disabled { opacity: 0.65; cursor: default; }
 .chat-sent-photos { display: flex; justify-content: end; gap: 8px; }
 .chat-photo { display: block; width: min(160px, calc(50% - 4px)); height: auto; align-self: start; border-radius: 24px; }
+.chat-result .chat-result__note { margin: 6px 0 10px; font-size: 13px; }
+.chat-loading { display: flex; align-items: center; gap: 8px; }
+.chat-loading span {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--pale-purple);
+  border-top-color: var(--chat-accent);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-sent-photos, .chat-message, .chat-result { animation: chat-appear 200ms ease-out both; }
+  .chat-loading span { animation: chat-spin 700ms linear infinite; }
+}
+@keyframes chat-appear {
+  from { opacity: 0; transform: translateY(5px); }
+}
+@keyframes chat-spin {
+  to { transform: rotate(360deg); }
+}
 .chat-attachments { display: flex; gap: 8px; }
 .chat-attachment { display: flex; gap: 8px; align-items: start; margin-bottom: 8px; }
 .chat-attachment .chat-photo { width: 48px; max-height: 48px; }
