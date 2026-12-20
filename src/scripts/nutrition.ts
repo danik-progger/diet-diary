@@ -178,7 +178,7 @@ export function saveDailyGoal(dailyGoal: MacroValues) {
   window.localStorage.setItem(dailyGoalStorageKey, JSON.stringify(dailyGoal));
 }
 
-function isMeal(value: unknown): value is Meal {
+export function isMeal(value: unknown): value is Meal {
   if (!value || typeof value !== "object") return false;
 
   const meal = value as Meal;

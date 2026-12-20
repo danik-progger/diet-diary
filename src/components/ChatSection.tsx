@@ -3,9 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createMeal, formatAmount, getCalories, suggestMealKind, type Meal } from "../scripts/nutrition";
 import { prepareImage } from "../scripts/prepareImage";
 
-type ChatInput = { message: string; images: string[] };
-type Estimate = { kind?: unknown; reply: string; meal: Meal | null; source?: "usda" | "label" };
-type Turn = ChatInput & Estimate & { saved: boolean; pending?: boolean; error?: string };
+import { useChatHistory, combineInput, type ChatInput, type Estimate, type Turn } from "../scripts/chatHistory";
 const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v1";
 
 async function estimateKey({ message, images }: ChatInput) {
@@ -23,7 +21,7 @@ function readEstimateCache(): [string, Estimate][] {
 }
 
 export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }) => {
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const { turns, setTurns, ready, historyError, clarification } = useChatHistory();
   const [message, setMessage] = useState("");
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -33,7 +31,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
   const photoInput = useRef<HTMLInputElement>(null);
   const messages = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
-  const clarification = useRef<ChatInput | null>(null);
+
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
@@ -43,20 +41,16 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
   async function send(retryIndex?: number) {
     const previous = retryIndex === undefined ? null : turns[retryIndex];
     const draft = previous ? { message: previous.message, images: previous.images } : { message: message.trim(), images };
-    if (request.current || attaching) return;
+    if (!ready || request.current || attaching) return;
     if (!draft.message && !draft.images.length) {
       setError("Describe a meal or attach a photo.");
       messageInput.current?.focus();
       return;
     }
-    const prior = draft.images.length ? null : clarification.current;
-    const input = {
-      message: [prior?.message.slice(-1900), draft.message].filter(Boolean).join("\n"),
-      images: draft.images.length ? draft.images : prior?.images ?? [],
-    };
+    const input = combineInput(draft, clarification.current);
     const controller = new AbortController();
     const position = retryIndex ?? turns.length;
-    const pending: Turn = { ...draft, reply: "", meal: null, saved: false, pending: true };
+    const pending: Turn = { key: previous?.key ?? [Date.now(), crypto.randomUUID()], ...draft, reply: "", meal: null, saved: false, pending: true };
     const finish = (change: Partial<Turn>) => setTurns((current) =>
       current.map((turn, index) => index === position ? { ...turn, ...change, pending: false } : turn));
 
@@ -126,7 +120,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
         <article class="chat-answer">
           <p>Describe what you ate or attach up to two photos. Include amounts if you know them.</p>
         </article>
-        {turns.map((turn, index) => <div class="chat-turn" key={index}>
+        {turns.map((turn, index) => <div class="chat-turn" key={turn.key[1]}>
           {turn.images.length > 0 && <div class="chat-sent-photos">
             {turn.images.map((photo, index) => <img key={index} class="chat-photo" src={photo} alt={`Meal photo ${index + 1}`} />)}
           </div>}
@@ -152,7 +146,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
               </div>
               {turn.source && <p class="chat-result__note">{turn.source === "usda" ? "Nutrition data from USDA FoodData Central" : "Nutrition data from the label"}</p>}
               <button class="chat-log-meal" type="button" disabled={turn.saved} onClick={() => turn.meal && save(turn.meal)}>
-                {turn.saved ? "Added to today" : `Log as ${turn.meal.type.toLowerCase()} today`}
+                {turn.saved ? "Logged" : `Log as ${turn.meal.type.toLowerCase()} today`}
               </button>
             </>}
             </div>}
@@ -164,6 +158,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
         <button class="chat-composer__add" type="button" aria-label={`Remove photo ${index + 1}`} disabled={busy || attaching} onClick={() => setImages((current) => current.filter((_, position) => index !== position))}><X aria-hidden="true" size={20} /></button>
       </div>)}</div>}
       {attaching && <p role="status">Preparing photo…</p>}
+      {historyError && <p role="alert">{historyError}</p>}
       {error && <p role="alert">{error}</p>}
       <form class="chat-composer" aria-label="Submit a meal for estimation" action="/api/chat" method="post" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <input ref={photoInput} name="images" type="file" accept="image/*" multiple hidden onChange={async ({ currentTarget }) => {
@@ -190,7 +185,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
         <input ref={messageInput} id="chat-message" name="message" type="text" enterKeyHint="send" value={message} maxLength={2000} readOnly={busy}
           onKeyDown={(event) => { if (event.key === "Enter" && event.isComposing) event.preventDefault(); }}
           onInput={(event) => { setMessage(event.currentTarget.value); setError(""); }} placeholder="Describe your meal…" />
-        <button class="chat-composer__send" type="submit" aria-label="Send meal" disabled={busy || attaching}><ArrowUp aria-hidden="true" size={18} strokeWidth={2.5} /></button>
+        <button class="chat-composer__send" type="submit" aria-label="Send meal" disabled={!ready || busy || attaching}><ArrowUp aria-hidden="true" size={18} strokeWidth={2.5} /></button>
       </form>
     </section>
   );
