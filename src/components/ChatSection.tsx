@@ -129,14 +129,13 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
             setAttaching(false);
           }
         }} />
-        <button class="chat-composer__add" type="button" aria-label="Attach meal photos" disabled={busy || attaching || images.length === 2} onClick={() => photoInput.current?.click()}><ImagePlus aria-hidden="true" size={23} /></button>
+        <button class="chat-composer__add" type="button" aria-label="Attach meal photos" disabled={busy || attaching || images.length === 2} onClick={() => photoInput.current?.click()}><ImagePlus aria-hidden="true" size={19} /></button>
         <label class="sr-only" for="chat-message">Describe your meal</label>
         <input ref={messageInput} id="chat-message" name="message" type="text" enterKeyHint="send" value={message} maxLength={2000} readOnly={busy}
           onKeyDown={(event) => { if (event.key === "Enter" && event.isComposing) event.preventDefault(); }}
-          onInput={(event) => { setMessage(event.currentTarget.value); setError(""); }} placeholder="Describe your meal…" aria-describedby="chat-privacy" />
-        <button class="chat-composer__send" type="submit" aria-label="Send meal" disabled={busy || attaching}><ArrowUp aria-hidden="true" size={22} strokeWidth={3} /></button>
+          onInput={(event) => { setMessage(event.currentTarget.value); setError(""); }} placeholder="Describe your meal…" />
+        <button class="chat-composer__send" type="submit" aria-label="Send meal" disabled={busy || attaching}><ArrowUp aria-hidden="true" size={18} strokeWidth={2.5} /></button>
       </form>
-      <p id="chat-privacy" class="chat-privacy">On Vercel, text and photos go to Groq. When self-hosted, Ollama processes them locally.</p>
     </section>
   );
 };

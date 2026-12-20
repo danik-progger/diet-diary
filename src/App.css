@@ -1,19 +1,3 @@
-@font-face {
-  font-family: "Jost";
-  src: url("./assets/fonts/Jost-variable.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Jost";
-  src: url("./assets/fonts/Jost-italic-variable.ttf") format("truetype");
-  font-style: italic;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 :root {
   --light-purple: #b69ae8;
   --purple: #9768df;
@@ -27,7 +11,7 @@
   --pale-purple: #f0e9fc;
   color: #111714;
   background: #fff;
-  font-family: "Jost", sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -39,7 +23,6 @@
 * {
   box-sizing: border-box;
   font-family: inherit;
-  letter-spacing: -0.1em;
 }
 
 html {
@@ -141,29 +124,48 @@ select:focus {
 .chat-message p + p, .chat-message img + p { margin-top: 8px; }
 .chat-message__estimate { display: grid; gap: 3px; margin: 12px 0; }
 .chat-message__estimate strong { font-size: 20px; }
-.chat-message__estimate span, .chat-privacy { font-size: 12px; }
+.chat-message__estimate span { font-size: 12px; }
 .chat-photo { display: block; width: min(160px, 100%); max-height: 160px; object-fit: contain; border-radius: 14px; }
 .chat-attachment { display: flex; gap: 8px; align-items: start; margin-bottom: 8px; }
 .chat-attachment .chat-photo { width: 72px; max-height: 72px; }
-.chat-privacy { margin: 8px 12px 0; }
 
 .chat-composer {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 66px;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 32px;
-  background: var(--pale-purple);
+  gap: 4px;
+  padding: 2px 4px;
+  border: 1px solid #dedce2;
+  border-radius: 18px;
+  background: #f8f7fa;
+  color: #292630;
 }
 
-.chat-composer input[type="text"] { width: 100%; min-width: 0; border: 0; background: transparent; color: #47365f; font-size: 1rem; font-weight: 600; }
-.chat-composer input::placeholder { color: #aaa1b5; }
-.chat-composer__add, .chat-composer__send { display: grid; width: 48px; height: 48px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 32px; }
-.chat-composer__add { background: #fff; color: var(--purple); }
-.chat-composer__send { background: var(--purple); color: #fff; }
-.chat-composer__send:disabled { background: #e8e0f4; color: #a99bbb; cursor: default; }
+.chat-composer input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.chat-composer input::placeholder { color: #6c6575; }
+.chat-composer input:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; border-radius: 3px; }
+
+.chat-composer__add, .chat-composer__send {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+}
+
+.chat-composer__add { background: transparent; color: inherit; }
+.chat-composer__send { border: 8px solid transparent; padding: 0; background: #49346e padding-box; color: #fff; }
+.chat-composer button:disabled { opacity: 0.55; cursor: default; }
 
 .stats-view {
   height: calc(100dvh - 108px);
@@ -630,7 +632,7 @@ h2 {
   color: #fff;
   font-size: 23px;
   font-weight: 900;
-  letter-spacing: -0.12em;
+  letter-spacing: -0.02em;
   line-height: 1;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
@@ -1215,11 +1217,9 @@ h2 {
 
 :root[data-theme="dark"] .chat-message { color: #f5f2f8; }
 :root[data-theme="dark"] .chat-message--you { color: #211729; }
-:root[data-theme="dark"] .chat-composer { background: #30283c; }
-:root[data-theme="dark"] .chat-composer__add { background: #25232c; }
-:root[data-theme="dark"] .chat-composer input { background: transparent; color: #f5f2f8; }
-:root[data-theme="dark"] .chat-composer input::placeholder { color: #a9a0b6; }
-:root[data-theme="dark"] .chat-composer__send:disabled { background: #453c50; color: #a9a0b6; }
+:root[data-theme="dark"] .chat-composer { background: #282630; border-color: #494550; color: #f5f2f8; }
+:root[data-theme="dark"] .chat-composer input::placeholder { color: #b7afc0; }
+:root[data-theme="dark"] .chat-composer__send { background-color: #e3d4fa; color: #2f2144; }
 
 :root[data-theme="dark"] .meal-dialog { color: #dcc7f5; }
 :root[data-theme="dark"] .meal-type-field select { color: #f5f2f8; }
