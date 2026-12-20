@@ -79,7 +79,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
   return (
     <section class="chat-screen" aria-label="Meal tracking chat">
       <div ref={messages} class="chat-screen__messages" tabIndex={0} role="log" aria-label="Meal chat messages">
-        <article class="chat-message chat-message--coach">
+        <article class="chat-answer">
           <p>Describe what you ate or attach up to two photos. Include amounts if you know them.</p>
         </article>
         {turns.map((turn, index) => <div class="chat-turn" key={index}>
@@ -87,7 +87,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
             {turn.images.map((photo, index) => <img key={index} class="chat-photo" src={photo} alt={`Meal photo ${index + 1}`} />)}
             {turn.message && <p>{turn.message}</p>}
           </article>
-          <article class="chat-message chat-message--coach">
+          <article class="chat-answer">
             {!turn.meal && <p>{turn.reply}</p>}
             {turn.meal && <>
               <p>{turn.meal.description}</p>

@@ -1,4 +1,6 @@
 :root {
+  --app-nav-height: 62px;
+  --app-nav-bottom: max(12px, env(safe-area-inset-bottom));
   --light-purple: #b69ae8;
   --purple: #9768df;
   --light-red: #ff8ba5;
@@ -92,7 +94,7 @@ select:focus {
   -webkit-tap-highlight-color: transparent;
 }
 
-.app-shell--chat {
+.app-shell.app-shell--chat {
   position: fixed;
   inset-inline: 0;
   top: var(--chat-viewport-top, 0px);
@@ -101,18 +103,10 @@ select:focus {
   flex-direction: column;
   overflow: hidden;
   padding-top: env(safe-area-inset-top);
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--app-nav-height) + var(--app-nav-bottom));
 }
 
 .app-shell--chat .app-header { flex: none; }
-.app-shell--chat .app-footer {
-  position: relative;
-  inset: auto;
-  flex: none;
-  margin-inline: auto;
-  transform: none;
-}
-
 .chat-view {
   flex: 1;
   min-height: 0;
@@ -151,7 +145,8 @@ select:focus {
 }
 
 .chat-message p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; }
-.chat-message--coach { background: var(--pale-purple); }
+.chat-answer { max-width: 65ch; padding: 8px 0 12px; }
+.chat-answer p { margin: 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
 .chat-message--you { justify-self: end; background: var(--purple); color: #fff; }
 
 .chat-turn { display: grid; gap: 12px; }
@@ -265,7 +260,8 @@ select:focus {
   position: fixed;
   z-index: 5;
   left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: var(--app-nav-bottom);
+  height: var(--app-nav-height);
   width: min(304px, calc(100% - 40px));
   padding: 6px;
   border: 1px solid #e5deeb;

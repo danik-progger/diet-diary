@@ -1,4 +1,4 @@
-import { ChartSpline, Heart, MessageCircle, Utensils } from "lucide-preact";
+import { ChartSpline, Heart, MessageSquareMore, Utensils } from "lucide-preact";
 import { Dispatch, StateUpdater } from "preact/hooks";
 
 interface FooterProps {
@@ -43,7 +43,7 @@ export const Footer = ({ activeSection, setActiveSection, isStatsView, onStatsCl
           aria-controls="section-content"
           onClick={() => setActiveSection("chat")}
         >
-          <MessageCircle aria-hidden="true" size={20} strokeWidth={2} />
+          <MessageSquareMore aria-hidden="true" size={20} strokeWidth={2} />
         </button>
         <button
           class={`app-footer__item${!isStatsView && activeSection === "health" ? " app-footer__item--active" : ""}`}

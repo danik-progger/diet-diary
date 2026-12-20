@@ -175,7 +175,7 @@ function App() {
     dialogRef.current?.close();
   }
 
-  return (
+  return (<>
     <div ref={shellRef} class={`app-shell${isStatsView ? " app-shell--stats" : isChatView ? " app-shell--chat" : ""}`}>
       <Header
         title={headerTitle}
@@ -254,16 +254,17 @@ function App() {
         onClose={() => setEditingMeal(undefined)}
       />
       <SettingsModal ref={settingsDialogRef} dailyGoal={dailyGoal} onSave={setDailyGoal} />
-      <Footer
-        activeSection={activeSection}
-        isStatsView={isStatsView}
-        onStatsClick={() => {
-          if (!isStatsView) setStatsEndDayKey(mealDayKey);
-          setIsStatsView(true);
-        }}
-        setActiveSection={(section) => { setActiveSection(section); setIsStatsView(false); }}
-      />
     </div>
+    <Footer
+      activeSection={activeSection}
+      isStatsView={isStatsView}
+      onStatsClick={() => {
+        if (!isStatsView) setStatsEndDayKey(mealDayKey);
+        setIsStatsView(true);
+      }}
+      setActiveSection={(section) => { setActiveSection(section); setIsStatsView(false); }}
+    />
+  </>
   );
 }
 
