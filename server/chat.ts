@@ -151,7 +151,14 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
         descriptions.push(`${name} (${servings} serving${servings === 1 ? "" : "s"})`);
       }
       const meal = createMeal({ ...totals, type: "Snack", description: descriptions.join(", ").slice(0, 500) });
-      if (meal) return Response.json({ reply, meal, source: "label" });
+      if (meal) {
+        const calculatedCalories = labels.some((item) => item.calories === null);
+        return Response.json({
+          reply: calculatedCalories ? "Calories were calculated from the listed macros where the label omitted them." : "",
+          meal,
+          source: "label",
+        });
+      }
     }
 
     if (!portions.every((portion) => portion && typeof portion.food === "string" &&
