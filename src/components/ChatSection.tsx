@@ -83,19 +83,23 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
           <p>Describe what you ate or attach up to two photos. Include amounts if you know them.</p>
         </article>
         {turns.map((turn, index) => <div class="chat-turn" key={index}>
-          <article class="chat-message chat-message--you">
+          {turn.images.length > 0 && <div class="chat-sent-photos">
             {turn.images.map((photo, index) => <img key={index} class="chat-photo" src={photo} alt={`Meal photo ${index + 1}`} />)}
-            {turn.message && <p>{turn.message}</p>}
-          </article>
+          </div>}
+          {turn.message && <div class="chat-message"><p>{turn.message}</p></div>}
           <article class="chat-answer">
             {!turn.meal && <p>{turn.reply}</p>}
             {turn.meal && <>
               <p>{turn.meal.description}</p>
               <div class="chat-message__estimate">
                 <strong>≈ {formatAmount(getCalories(turn.meal))} kcal</strong>
-                <span>{formatAmount(turn.meal.protein)} g protein · {formatAmount(turn.meal.carbs)} g carbs · {formatAmount(turn.meal.fat)} g fat</span>
+                <ul class="chat-macros">
+                  <li>{formatAmount(turn.meal.protein)} g protein</li>
+                  <li>{formatAmount(turn.meal.carbs)} g carbs</li>
+                  <li>{formatAmount(turn.meal.fat)} g fat</li>
+                </ul>
               </div>
-              <button class="button" type="button" disabled={turn.saved} onClick={() => turn.meal && save(turn.meal)}>
+              <button class="chat-log-meal" type="button" disabled={turn.saved} onClick={() => turn.meal && save(turn.meal)}>
                 {turn.saved ? "Added to today" : `Log as ${turn.meal.type.toLowerCase()} today`}
               </button>
             </>}
