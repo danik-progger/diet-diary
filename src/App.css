@@ -188,11 +188,32 @@ html:has(.app-shell--chat) body {
   border-radius: 50%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .chat-sent-photos, .chat-message, .chat-result { animation: chat-appear 200ms ease-out both; }
+  .chat-screen__messages { scroll-behavior: smooth; }
+  .chat-composer button { transition: transform 160ms ease, opacity 200ms ease; }
+  .chat-composer button:active { transform: scale(.88); }
+  .chat-attachment, .chat-sent-photos img, .chat-message {
+    transform-origin: bottom right;
+    animation: chat-send 420ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+  .chat-attachment { transform-origin: bottom left; }
+  .chat-attachment + .chat-attachment, .chat-sent-photos img + img { animation-delay: 70ms; }
+  .chat-sent-photos + .chat-message { animation-delay: 100ms; }
+  .chat-loading, .chat-result > *, .chat-screen [role="alert"], .chat-screen > [role="status"] {
+    animation: chat-reveal 380ms cubic-bezier(.22, 1, .36, 1) backwards;
+  }
+  .chat-loading { animation-delay: 140ms; }
   .chat-loading span { animation: chat-spin 700ms linear infinite; }
+  .chat-result > .chat-result__note { animation-delay: 60ms; }
+  .chat-result > .chat-message__estimate { animation-delay: 120ms; }
+  .chat-result > .chat-message__estimate + p { animation-delay: 170ms; }
+  .chat-result > .chat-log-meal { animation-delay: 220ms; }
+  .chat-log-meal { transition: opacity 200ms ease; }
 }
-@keyframes chat-appear {
-  from { opacity: 0; transform: translateY(5px); }
+@keyframes chat-send {
+  from { opacity: 0; transform: translateY(24px) scale(.9); }
+}
+@keyframes chat-reveal {
+  from { opacity: 0; transform: translateY(12px); }
 }
 @keyframes chat-spin {
   to { transform: rotate(360deg); }
