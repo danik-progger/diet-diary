@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { estimateMeal } from "./chat";
-import { getCalories } from "../src/scripts/nutrition";
+import { getCalories, suggestMealKind } from "../src/scripts/nutrition";
 
 const url = "http://127.0.0.1:1421/api/chat";
 
@@ -53,6 +53,10 @@ test("estimates a meal from text and two photos using local Ollama", async () =>
     }
     const pork = await (await submit("100 g grilled pork chop, 100 g mashed potatoes, 100 g coleslaw")).json();
     expect(pork.source).toBe("usda");
+    expect(pork.meal.type).toBe("Lunch");
+    expect(suggestMealKind("", pork.meal, undefined, 19)).toBe("Dinner");
+    expect(suggestMealKind("my breakfast", pork.meal, "Main", 19)).toBe("Breakfast");
+    expect(suggestMealKind("", pork.meal, "Snack", 12)).toBe("Snack");
     expect(pork.meal.calories).toBe(414);
     expect((await submit("")).status).toBe(400);
     expect((await submit("", [...photos, photos[0]])).status).toBe(400);
@@ -112,7 +116,7 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
 test("configured OpenAI provider receives photos and uses readable label totals", async () => {
   const upstream = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
     choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
-      reply: "One labeled serving.",
+      kind: "Breakfast", reply: "One labeled serving.",
       portions: [],
       labels: [
         { name: "Yogurt", servings: 1, calories: 140, protein: 12, carbs: 13, fat: 4 },
@@ -129,6 +133,7 @@ test("configured OpenAI provider receives photos and uses readable label totals"
     expect(response.status).toBe(200);
     const result = await response.json();
     expect(result.source).toBe("label");
+    expect(result.meal.type).toBe("Breakfast");
     expect(getCalories(result.meal)).toBe(370);
     const [endpoint, init] = upstream.mock.calls[0];
     expect(endpoint).toBe("https://api.openai.com/v1/chat/completions");

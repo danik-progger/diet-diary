@@ -1,10 +1,10 @@
 import { ArrowUp, ImagePlus, X } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { createMeal, formatAmount, getCalories, type Meal } from "../scripts/nutrition";
+import { createMeal, formatAmount, getCalories, suggestMealKind, type Meal } from "../scripts/nutrition";
 import { prepareImage } from "../scripts/prepareImage";
 
 type ChatInput = { message: string; images: string[] };
-type Estimate = { reply: string; meal: Meal | null; source?: "usda" | "label" };
+type Estimate = { kind?: unknown; reply: string; meal: Meal | null; source?: "usda" | "label" };
 type Turn = ChatInput & Estimate & { saved: boolean; pending?: boolean; error?: string };
 const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v1";
 
@@ -93,7 +93,8 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
       if (typeof result?.reply !== "string" || !("meal" in result)) throw new Error("The estimate could not be read. Try again.");
       const meal = result.meal === null ? null : createMeal(result.meal ?? {});
       if (result.meal !== null && !meal) throw new Error("The estimate could not be read. Try again.");
-      const estimate = { reply: result.reply, meal, source: result.source };
+      if (meal) meal.type = suggestMealKind(input.message, meal, result.kind, new Date().getHours());
+      const estimate = { kind: result.kind, reply: result.reply, meal, source: result.source };
       if (meal && key && !cached) {
         try {
           localStorage.setItem(estimateCacheKey, JSON.stringify([[key, estimate], ...cache].slice(0, 30)));

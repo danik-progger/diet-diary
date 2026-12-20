@@ -139,7 +139,8 @@ html:has(.app-shell--chat) body {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: none;
-  padding-bottom: 12px;
+  margin-bottom: 12px;
+  padding-bottom: 4px;
 }
 
 .chat-screen > :not(.chat-screen__messages) { flex: none; }

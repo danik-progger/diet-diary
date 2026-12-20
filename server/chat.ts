@@ -1,12 +1,13 @@
-import { createMeal, getCalories, isMealImages } from "../src/scripts/nutrition.js";
+import { createMeal, getCalories, isMealImages, mealKinds, suggestMealKind, type Meal } from "../src/scripts/nutrition.js";
 
 import { calculatePortions, measuredPortions } from "./food-catalog.js";
 
 const mealEstimateSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["reply", "portions", "labels"],
+  required: ["kind", "reply", "portions", "labels"],
   properties: {
+    kind: { type: "string", enum: [...mealKinds, "Main"] },
     reply: { type: "string" },
     portions: {
       type: "array",
@@ -37,6 +38,7 @@ const mealEstimateSchema = {
 };
 
 const instructions = `Identify the food and edible grams of the entire meal, for lookup in USDA FoodData Central.
+Infer kind from the description, photos, portions and food combinations. Respect the user's stated meal. Use Breakfast for breakfast dishes, Snack for small bites, and Main for full meals when Lunch versus Dinner is unclear.
 Return an entry for each visible component with a short, generic English food name and grams.
 Prefer familiar names like "mashed potatoes", "coleslaw", "grilled chicken breast", or "white rice".
 Keep relevant preparation details. Count different views of the same meal only once. Use supplied weights over visual estimates.
@@ -67,11 +69,15 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
     return error("Describe a meal or attach a photo.", 400);
   }
 
+  const classify = (meal: Meal, kind?: unknown) => ({
+    meal: { ...meal, type: suggestMealKind(input.message as string, meal, kind, 12) },
+    kind,
+  });
   const images = [...new Set(input.images)];
   const measured = !images.length && measuredPortions(input.message.trim());
   if (measured) {
     const result = calculatePortions(measured, true);
-    if (result.meal) return Response.json({ reply: "", meal: result.meal, source: "usda" });
+    if (result.meal) return Response.json({ reply: "", ...classify(result.meal), source: "usda" });
   }
 
   if (hosted === null) return error("Hosted meal analysis needs an API key.", 503);
@@ -162,7 +168,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
         const calculatedCalories = labels.some((item) => item.calories === null);
         return Response.json({
           reply: calculatedCalories ? "Calories were calculated from the listed macros where the label omitted them." : "",
-          meal,
+          ...classify(meal, estimate.kind),
           source: "label",
         });
       }
@@ -179,7 +185,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       reply: `I couldn’t verify nutrition for ${unmatched.join(", ")}. Can you confirm the food or share its nutrition label?`,
       meal: null,
     });
-    return Response.json({ reply, meal, source: "usda" });
+    return Response.json({ reply, ...classify(meal, estimate.kind), source: "usda" });
   } catch {
     return error("I couldn't estimate this meal. Try again with a clear photo or a short description.", 502);
   }

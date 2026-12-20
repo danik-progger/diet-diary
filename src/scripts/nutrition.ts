@@ -27,6 +27,19 @@ export interface DailySummary {
 }
 
 export const mealKinds: readonly MealKind[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
+export function suggestMealKind(message: string, meal: Meal, hint: unknown, hour: number): MealKind {
+  const named = message.match(/\b(breakfast|lunch|dinner|snack)\b/gi)?.pop();
+  const explicit = mealKinds.find(kind => kind.toLowerCase() === named?.toLowerCase());
+  if (explicit) return explicit;
+  const predicted = mealKinds.find(kind => kind === hint);
+  if (predicted) return predicted;
+  if (hint !== "Main") {
+    if (/\b(oatmeal|pancakes?|waffles?|breakfast cereal|scrambled eggs)\b/i.test(meal.description ?? "")) return "Breakfast";
+    if (getCalories(meal) < 250) return "Snack";
+  }
+  return hour >= 17 || hour < 5 ? "Dinner" : "Lunch";
+}
+
 export const caloriesPerGram = { protein: 4, carbs: 4, fat: 9 } as const;
 
 const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false });
