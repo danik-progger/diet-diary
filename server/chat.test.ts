@@ -51,6 +51,9 @@ test("estimates a meal from text and two photos using local Ollama", async () =>
       expect(direct.source).toBe("usda");
       expect(direct.meal).toMatchObject({ calories: 419, protein: 35.5, carbs: 56, fat: 4.1 });
     }
+    const pork = await (await submit("100 g grilled pork chop, 100 g mashed potatoes, 100 g coleslaw")).json();
+    expect(pork.source).toBe("usda");
+    expect(pork.meal.calories).toBe(414);
     expect((await submit("")).status).toBe(400);
     expect((await submit("", [...photos, photos[0]])).status).toBe(400);
     expect((await submit("", ["https://example.com/image.jpg"])).status).toBe(400);
@@ -92,6 +95,13 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
       { type: "text", text: "Chicken and rice" },
       ...images.map((url) => ({ type: "image_url", image_url: { url } })),
     ]);
+    upstream.mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "61" } }));
+    const limited = await handler.fetch(new Request(url, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "Chicken and rice", images }),
+    }));
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toContain("Groq has temporarily limited AI requests. Try again in about 2 min.");
   } finally {
     upstream.mockRestore();
     if (previousKey === undefined) delete process.env.GROQ_API_KEY;

@@ -115,7 +115,14 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
         }),
       })).catch(() => null);
     if (hosted && !response?.ok) {
-      if (response?.status === 429) return error("The hosted model is at its request limit. Try again later.", 429);
+      if (response?.status === 429) {
+        const provider = openai ? "OpenAI" : "Groq";
+        const seconds = Number(response.headers.get("retry-after"));
+        const retry = Number.isFinite(seconds) && seconds > 0
+          ? `Try again in about ${Math.ceil(seconds / 60)} min.`
+          : "Try again later.";
+        return error(`${provider} has temporarily limited AI requests. ${retry} You can still enter food names and weights in grams.`, 429);
+      }
       if (response?.status === 403 || response?.status === 402) {
         console.warn("Meal provider rejected the request", response.status, (await response.json().catch(() => null))?.error?.type);
       }

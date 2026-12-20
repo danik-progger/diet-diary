@@ -22,6 +22,7 @@ const aliases = new Map([
   ["grilled chicken breast", 2705968],
   ["mashed potato", 2709492],
   ["pork chop", 2705866],
+  ["grilled pork chop", 2705866],
   ["pork cutlet", 2705866],
   ["grilled pork cutlet", 2705866],
   ["breaded pork cutlet", 2705869],
