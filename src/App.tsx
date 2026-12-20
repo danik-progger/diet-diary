@@ -6,11 +6,11 @@ import {
   getDayKey,
   getDailySummary,
   getEarliestLoggedDayKey,
+  getLogState,
   loadDailyGoal,
   loadMeals,
   saveDailyGoal,
   saveMeals,
-  seedCurrentWeekMeals,
   shiftDayKey,
   type Meal,
   type MealKind,
@@ -43,10 +43,7 @@ function App() {
   const [mealDayKey, setMealDayKey] = useState(todayDayKey);
   const [dayDirection, setDayDirection] = useState<"older" | "newer">("newer");
   const [hasChangedDay, setHasChangedDay] = useState(false);
-  const [meals, setMeals] = useState<Meal[]>(() => {
-    seedCurrentWeekMeals(mealDayKey);
-    return loadMeals(mealDayKey);
-  });
+  const [meals, setMeals] = useState<Meal[]>(() => loadMeals(mealDayKey));
   const [dailyGoal, setDailyGoal] = useState(loadDailyGoal);
   const [activeSection, setActiveSection] = useState<"food" | "chat" | "health">("food");
   const [isStatsView, setIsStatsView] = useState(false);
@@ -58,6 +55,7 @@ function App() {
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const wheelGesture = useRef({ deltaX: 0, lastAt: 0, handled: false });
   const summary = getDailySummary(meals, dailyGoal);
+  const logState = getLogState(mealDayKey, meals, todayDayKey);
   const dayTitle = mealDayKey === todayDayKey ? "Today" : formatDayLabel(mealDayKey);
   const headerTitle = isStatsView ? formatStatsRange(statsEndDayKey) : activeSection === "chat" ? "Chat" : dayTitle;
 
@@ -137,6 +135,15 @@ function App() {
     dialogRef.current?.close();
   }
 
+  function saveChatMeal(meal: Meal) {
+    const dayKey = getDayKey();
+    const currentMeals = dayKey === mealDayKey ? meals : loadMeals(dayKey);
+    if (currentMeals.some((entry) => entry.id === meal.id)) return;
+    const nextMeals = [...currentMeals, meal];
+    saveMeals(nextMeals, dayKey);
+    if (dayKey === mealDayKey) setMeals(nextMeals);
+  }
+
   function deleteMeal() {
     if (!editingMeal) return;
     setMeals((currentMeals) => currentMeals.filter((meal) => meal.id !== editingMeal.id));
@@ -148,6 +155,7 @@ function App() {
       <Header
         title={headerTitle}
         theme={theme}
+        streak={logState.streak}
         onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}
       />
       <main
@@ -199,15 +207,18 @@ function App() {
           changeDay(gesture.deltaX < 0 ? -1 : 1);
         }}
       >
-        {isStatsView ? <StatsSection endDayKey={mealDayKey} dailyGoal={dailyGoal} onWeekChange={setStatsEndDayKey} /> : activeSection === "chat" ? <ChatSection onAddMeal={() => openMealDialog()} /> : activeSection === "health" ? <section class="section-placeholder"><h2>Health</h2><p>Health insights will live here.</p><button class="button health-settings-button" type="button" aria-haspopup="dialog" onClick={() => settingsDialogRef.current?.showModal()}><Settings aria-hidden="true" size={20} /> Settings</button></section> : <div key={mealDayKey} class={`day-view__content${hasChangedDay ? ` day-view__content--${dayDirection}` : ""}`}>
+        {isStatsView ? <StatsSection endDayKey={mealDayKey} dailyGoal={dailyGoal} onWeekChange={setStatsEndDayKey} /> : activeSection === "chat" ? null : activeSection === "health" ? <section class="section-placeholder"><h2>Health</h2><p>Health insights will live here.</p><button class="button health-settings-button" type="button" aria-haspopup="dialog" onClick={() => settingsDialogRef.current?.showModal()}><Settings aria-hidden="true" size={20} /> Settings</button></section> : <div key={mealDayKey} class={`day-view__content${hasChangedDay ? ` day-view__content--${dayDirection}` : ""}`}>
           {activeSection === "food" ? <>
-          <ChartsSection summary={summary} />
+          <ChartsSection summary={summary} showNumbers={logState.hasMeals} />
           <MealsList openMealDialog={openMealDialog} meals={meals}/>
           </> : <section class="section-placeholder">
             <h2>{activeSection === "chat" ? "Chat" : "Health"}</h2>
             <p>This section is coming soon.</p>
           </section>}
         </div>}
+        <div hidden={isStatsView || activeSection !== "chat"}>
+          <ChatSection onSaveMeal={saveChatMeal} />
+        </div>
       </main>
       <AddMealModal
         ref={dialogRef}

@@ -1,29 +1,142 @@
-import { ArrowUp, Plus } from "lucide-preact";
-import { useState } from "preact/hooks";
+import { ArrowUp, ImagePlus, X } from "lucide-preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { createMeal, formatAmount, getCalories, type Meal } from "../scripts/nutrition";
+import { prepareImage } from "../scripts/prepareImage";
 
-export const ChatSection = ({ onAddMeal }: { onAddMeal: () => void }) => {
+type ChatInput = { message: string; images: string[] };
+type Turn = ChatInput & { reply: string; meal: Meal | null; saved: boolean };
+
+export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }) => {
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [message, setMessage] = useState("");
+  const [images, setImages] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const [error, setError] = useState("");
+  const messageInput = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const latest = useRef<HTMLDivElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const clarification = useRef<ChatInput | null>(null);
+
+  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (turns.length) latest.current?.scrollIntoView({ block: "nearest" });
+  }, [turns.length]);
+
+  async function send() {
+    const draft = { message: message.trim(), images };
+    if (request.current || attaching) return;
+    if (!draft.message && !draft.images.length) {
+      setError("Describe a meal or attach a photo.");
+      messageInput.current?.focus();
+      return;
+    }
+    const prior = draft.images.length ? null : clarification.current;
+    const input = {
+      message: [prior?.message.slice(-1900), draft.message].filter(Boolean).join("\n"),
+      images: draft.images.length ? draft.images : prior?.images ?? [],
+    };
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+        signal: controller.signal,
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error ?? "Meal chat is unavailable. Try again.");
+      if (typeof result?.reply !== "string" || !("meal" in result)) throw new Error("The estimate could not be read. Try again.");
+      const meal = result.meal === null ? null : createMeal(result.meal ?? {});
+      if (result.meal !== null && !meal) throw new Error("The estimate could not be read. Try again.");
+      setTurns((current) => [...current, { ...draft, reply: result.reply, meal, saved: false }]);
+      clarification.current = meal ? null : input;
+      setMessage("");
+      setImages([]);
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Try again.");
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  function save(meal: Meal) {
+    try {
+      onSaveMeal(meal);
+      setTurns((current) => current.map((turn) => turn.meal?.id === meal.id ? { ...turn, saved: true } : turn));
+      setError("");
+    } catch {
+      setError("Couldn't save this meal. Check that browser storage is available and try again.");
+    }
+  }
 
   return (
-    <section class="chat-screen" aria-label="Nutrition coach chat">
-      <div class="chat-screen__messages" aria-live="polite">
+    <section class="chat-screen" aria-label="Meal tracking chat">
+      <div class="chat-screen__messages" role="log" aria-label="Meal chat messages">
         <article class="chat-message chat-message--coach">
-          <p>Hey! You’re off to a great start today. Want help planning what to eat next?</p>
+          <p>Describe what you ate or attach up to two photos. Include amounts if you know them.</p>
         </article>
-        <article class="chat-message chat-message--you">
-          <p>What’s a good high-protein lunch?</p>
-        </article>
-        <article class="chat-message chat-message--coach">
-          <p>A chicken and quinoa bowl would fit nicely. Add greens, roasted veggies, and a spoon of yogurt sauce for a balanced meal.</p>
-          <div class="chat-message__suggestion"><span>PROTEIN</span><strong>32 g</strong><span>ABOUT 420 KCAL</span></div>
-        </article>
+        {turns.map((turn, index) => <div class="chat-turn" key={index}>
+          <article class="chat-message chat-message--you">
+            {turn.images.map((photo, index) => <img key={index} class="chat-photo" src={photo} alt={`Meal photo ${index + 1}`} />)}
+            {turn.message && <p>{turn.message}</p>}
+          </article>
+          <article class="chat-message chat-message--coach">
+            {!turn.meal && <p>{turn.reply}</p>}
+            {turn.meal && <>
+              <p>{turn.meal.description}</p>
+              <div class="chat-message__estimate">
+                <strong>≈ {formatAmount(getCalories(turn.meal))} kcal</strong>
+                <span>{formatAmount(turn.meal.protein)} g protein · {formatAmount(turn.meal.carbs)} g carbs · {formatAmount(turn.meal.fat)} g fat</span>
+              </div>
+              <button class="button" type="button" disabled={turn.saved} onClick={() => turn.meal && save(turn.meal)}>
+                {turn.saved ? "Added to today" : `Log as ${turn.meal.type.toLowerCase()} today`}
+              </button>
+            </>}
+          </article>
+        </div>)}
+        <div ref={latest} />
       </div>
-      <form class="chat-composer" onSubmit={(event) => { event.preventDefault(); setMessage(""); }}>
-        <button class="chat-composer__add" type="button" aria-label="Add meal" title="Add meal" aria-haspopup="dialog" onClick={onAddMeal}><Plus aria-hidden="true" size={23} strokeWidth={3} /></button>
-        <label class="sr-only" for="chat-message">Message your nutrition coach</label>
-        <input id="chat-message" value={message} onInput={(event) => setMessage(event.currentTarget.value)} placeholder="Ask anything about nutrition…" />
-        <button class="chat-composer__send" type="submit" aria-label="Send message" disabled={!message.trim()}><ArrowUp aria-hidden="true" size={22} strokeWidth={3} /></button>
+      {images.map((photo, index) => <div class="chat-attachment" key={index}>
+        <img class="chat-photo" src={photo} alt={`Photo ${index + 1} ready to send`} />
+        <button class="chat-composer__add" type="button" aria-label={`Remove photo ${index + 1}`} disabled={busy || attaching} onClick={() => setImages((current) => current.filter((_, position) => index !== position))}><X aria-hidden="true" size={20} /></button>
+      </div>)}
+      {(busy || attaching) && <p role="status">{busy ? "Estimating meal…" : "Preparing photo…"}</p>}
+      {error && <p role="alert">{error}</p>}
+      <form class="chat-composer" aria-label="Submit a meal for estimation" action="/api/chat" method="post" onSubmit={(event) => { event.preventDefault(); void send(); }}>
+        <input ref={photoInput} name="images" type="file" accept="image/*" multiple hidden onChange={async ({ currentTarget }) => {
+          const files = Array.from(currentTarget.files ?? []);
+          currentTarget.value = "";
+          if (!files.length) return;
+          if (images.length + files.length > 2) {
+            setError("Attach up to two meal photos.");
+            return;
+          }
+          setAttaching(true);
+          setError("");
+          try {
+            const photos = await Promise.all(files.map(prepareImage));
+            setImages((current) => [...current, ...photos]);
+          } catch {
+            setError("Couldn't read that photo. Try a smaller JPEG or PNG.");
+          } finally {
+            setAttaching(false);
+          }
+        }} />
+        <button class="chat-composer__add" type="button" aria-label="Attach meal photos" disabled={busy || attaching || images.length === 2} onClick={() => photoInput.current?.click()}><ImagePlus aria-hidden="true" size={23} /></button>
+        <label class="sr-only" for="chat-message">Describe your meal</label>
+        <input ref={messageInput} id="chat-message" name="message" type="text" enterKeyHint="send" value={message} maxLength={2000} readOnly={busy}
+          onKeyDown={(event) => { if (event.key === "Enter" && event.isComposing) event.preventDefault(); }}
+          onInput={(event) => { setMessage(event.currentTarget.value); setError(""); }} placeholder="Describe your meal…" aria-describedby="chat-privacy" />
+        <button class="chat-composer__send" type="submit" aria-label="Send meal" disabled={busy || attaching}><ArrowUp aria-hidden="true" size={22} strokeWidth={3} /></button>
       </form>
+      <p id="chat-privacy" class="chat-privacy">On Vercel, text and photos go to Groq. When self-hosted, Ollama processes them locally.</p>
     </section>
   );
 };

@@ -1,4 +1,4 @@
-import { defaultDailyGoal } from "./data";
+import { defaultDailyGoal } from "./data.js";
 
 export type MealKind = "Breakfast" | "Lunch" | "Dinner" | "Snack";
 
@@ -31,18 +31,7 @@ export const caloriesPerGram = { protein: 4, carbs: 4, fat: 9 } as const;
 const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, useGrouping: false });
 const mealsStorageKey = "nutriday-meals";
 const dailyGoalStorageKey = "nutriday-daily-goal";
-const sampleWeekStorageKey = "nutriday-sample-week-seeded-v3";
 type MealsByDay = Record<string, Meal[]>;
-
-const sampleWeek: readonly Omit<Meal, "id">[] = [
-  { type: "Breakfast", protein: 120, carbs: 200, fat: 60 },
-  { type: "Lunch", protein: 140, carbs: 240, fat: 70 },
-  { type: "Dinner", protein: 130, carbs: 220, fat: 65 },
-  { type: "Breakfast", protein: 115, carbs: 180, fat: 55 },
-  { type: "Lunch", protein: 145, carbs: 250, fat: 75 },
-  { type: "Dinner", protein: 125, carbs: 210, fat: 60 },
-  { type: "Breakfast", protein: 135, carbs: 230, fat: 68 },
-];
 
 export function formatAmount(value: number) {
   return formatter.format(value);
@@ -124,27 +113,27 @@ export function getEarliestLoggedDayKey(todayDayKey = getDayKey()) {
     .sort()[0] ?? todayDayKey;
 }
 
+export function getLogState(viewedDayKey: string, viewedMeals: readonly Meal[], todayDayKey = getDayKey()) {
+  const savedMeals = readSavedMeals();
+  const mealsByDay = Array.isArray(savedMeals) ? { [todayDayKey]: savedMeals } : savedMeals;
+  const loggedDays = new Set(Object.keys(mealsByDay).filter((dayKey) => mealsByDay[dayKey].length > 0));
+  if (viewedMeals.length) loggedDays.add(viewedDayKey);
+  else loggedDays.delete(viewedDayKey);
+
+  let dayKey = loggedDays.has(todayDayKey) ? todayDayKey : shiftDayKey(todayDayKey, -1);
+  let streak = 0;
+  while (loggedDays.has(dayKey)) {
+    streak++;
+    dayKey = shiftDayKey(dayKey, -1);
+  }
+  return { hasMeals: loggedDays.size > 0, streak };
+}
+
 export function saveMeals(meals: readonly Meal[], dayKey = getDayKey()) {
   const savedMeals = readSavedMeals();
   const mealsByDay: MealsByDay = Array.isArray(savedMeals) ? {} : savedMeals;
   mealsByDay[dayKey] = [...meals];
   window.localStorage.setItem(mealsStorageKey, JSON.stringify(mealsByDay));
-}
-
-export function seedCurrentWeekMeals(endDayKey = getDayKey()) {
-  if (window.localStorage.getItem(sampleWeekStorageKey)) return;
-
-  const savedMeals = readSavedMeals();
-  const mealsByDay: MealsByDay = Array.isArray(savedMeals) ? { [endDayKey]: savedMeals } : { ...savedMeals };
-
-  sampleWeek.forEach((meal, index) => {
-    const dayKey = shiftDayKey(endDayKey, index - (sampleWeek.length - 1));
-    if (mealsByDay[dayKey]?.length) return;
-    mealsByDay[dayKey] = [{ ...meal, id: `sample-${dayKey}` }];
-  });
-
-  window.localStorage.setItem(mealsStorageKey, JSON.stringify(mealsByDay));
-  window.localStorage.setItem(sampleWeekStorageKey, "true");
 }
 
 function readSavedMeals(): Meal[] | MealsByDay {
@@ -186,7 +175,7 @@ function isMeal(value: unknown): value is Meal {
   );
 }
 
-function isMealImages(value: unknown): value is string[] {
+export function isMealImages(value: unknown): value is string[] {
   return Array.isArray(value) && value.length <= 3 && value.every(
     (image) => typeof image === "string" && image.length <= 250_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image),
   );

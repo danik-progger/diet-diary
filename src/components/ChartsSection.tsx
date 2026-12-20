@@ -3,9 +3,10 @@ import { ProgressChart } from "./ProgressChart";
 
 interface ChartsSectionProps {
   summary: DailySummary;
+  showNumbers: boolean;
 }
 
-export const ChartsSection = ({ summary }: ChartsSectionProps) => {
+export const ChartsSection = ({ summary, showNumbers }: ChartsSectionProps) => {
   const fontColor = "#fff";
 
   return (
@@ -16,6 +17,7 @@ export const ChartsSection = ({ summary }: ChartsSectionProps) => {
         title="Calories"
         value={summary.eaten.calories}
         max={summary.limit.calories}
+        showNumbers={showNumbers}
         backgroundColor="var(--light-purple)"
         fontColor={fontColor}
         accentColor="var(--purple)"
@@ -27,6 +29,7 @@ export const ChartsSection = ({ summary }: ChartsSectionProps) => {
           title="Protein"
           value={summary.eaten.protein}
           max={summary.limit.protein}
+          showNumbers={showNumbers}
           backgroundColor="var(--light-red)"
           fontColor={fontColor}
           accentColor="var(--red)"
@@ -37,6 +40,7 @@ export const ChartsSection = ({ summary }: ChartsSectionProps) => {
           title="Fat"
           value={summary.eaten.fat}
           max={summary.limit.fat}
+          showNumbers={showNumbers}
           backgroundColor="var(--light-yellow)"
           fontColor={fontColor}
           accentColor="var(--yellow)"
@@ -47,6 +51,7 @@ export const ChartsSection = ({ summary }: ChartsSectionProps) => {
           title="Carbs"
           value={summary.eaten.carbs}
           max={summary.limit.carbs}
+          showNumbers={showNumbers}
           backgroundColor="var(--light-green)"
           fontColor={fontColor}
           accentColor="var(--green)"

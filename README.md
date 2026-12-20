@@ -10,3 +10,19 @@ bun run dev
 Open `http://localhost:1420/`. For deployment, run `bun run build` and publish `dist/` to a private HTTPS site. On iPhone, open that site in Safari and use **Add to Home Screen**.
 
 Entries currently live in this browser's local storage. They do not sync or back up automatically.
+
+## Meal chat
+
+Install [Ollama](https://ollama.com/download) on the computer running NutriDay. Open the Ollama app or start it with `ollama serve`. Then download Qwen2.5-VL 3B once (about 3.2 GB).
+
+```sh
+ollama pull qwen2.5vl:3b
+```
+
+Run `bun run serve` in a second terminal alongside `bun run dev`. In **Chat**, describe a meal and attach up to two photos. You can also submit either input on its own. Review the estimated calories and grams of protein, carbs, and fat, then log the meal. Chat entries start under **Snack**. You can edit a saved entry in **Food**.
+
+On Vercel, add a free-tier Groq API key as a sensitive `GROQ_API_KEY` environment variable in Preview and Production. The server sends meal text and photos to Groq’s Qwen 3.8 27B model for estimation, subject to Groq’s free quota.
+
+For a self-hosted deployment with chat, run `bun run build` and `bun run serve`. The Bun server serves both the built app and the chat API on loopback port 1421 by default. Put it behind a private HTTPS reverse proxy with access control and preserve the original Host header. Static hosting alone supports manual tracking only.
+
+Ollama runs on the same computer as the Bun server. The model runs locally without an API key or per-request fees. Keep Ollama running while using chat. Photo-based portions are approximate. The diary stores confirmed meal estimates locally. Chat messages and photos are kept in memory until you reload or close the app.

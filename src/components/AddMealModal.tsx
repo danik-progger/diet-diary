@@ -4,31 +4,14 @@ import { forwardRef } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { formatAmount, getCalories, mealKinds, type MacroValues, type Meal, type MealKind } from "../scripts/nutrition";
 
+import { prepareImage } from "../scripts/prepareImage";
+
 interface AddMealModalProps {
   meal: Meal | null;
   defaultKind?: MealKind;
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   onDelete: () => void;
   onClose: () => void;
-}
-
-async function prepareImage(file: File): Promise<string> {
-  if (file.size > 20_000_000) throw new Error("Image is too large to attach.");
-  const bitmap = await createImageBitmap(file);
-  try {
-    const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Could not read the image.");
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const image = canvas.toDataURL("image/jpeg", 0.68);
-    if (image.length > 250_000) throw new Error("Image is too large to save.");
-    return image;
-  } finally {
-    bitmap.close();
-  }
 }
 
 export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ meal, defaultKind, onSubmit, onDelete, onClose }, ref) => {
@@ -148,11 +131,13 @@ export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ 
           class={(meal?.protein ?? 0) === 0 ? "meal-macro-input--zero" : ""}
           id="meal-protein"
           name="protein"
-          type="text"
+          type="number"
           autoComplete="off"
           inputMode="decimal"
+          min="0"
+          step="any"
           placeholder="0"
-          defaultValue={meal?.protein}
+          defaultValue={meal?.protein ?? 0}
           onFocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.setSelectionRange(currentTarget.value.length, currentTarget.value.length))}
           required
         />
@@ -164,11 +149,13 @@ export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ 
           class={(meal?.fat ?? 0) === 0 ? "meal-macro-input--zero" : ""}
           id="meal-fat"
           name="fat"
-          type="text"
+          type="number"
           autoComplete="off"
           inputMode="decimal"
+          min="0"
+          step="any"
           placeholder="0"
-          defaultValue={meal?.fat}
+          defaultValue={meal?.fat ?? 0}
           onFocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.setSelectionRange(currentTarget.value.length, currentTarget.value.length))}
           required
         />
@@ -180,11 +167,13 @@ export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ 
           class={(meal?.carbs ?? 0) === 0 ? "meal-macro-input--zero" : ""}
           id="meal-carbs"
           name="carbs"
-          type="text"
+          type="number"
           autoComplete="off"
           inputMode="decimal"
+          min="0"
+          step="any"
           placeholder="0"
-          defaultValue={meal?.carbs}
+          defaultValue={meal?.carbs ?? 0}
           onFocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.setSelectionRange(currentTarget.value.length, currentTarget.value.length))}
           required
         />

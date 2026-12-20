@@ -23,7 +23,8 @@ interface StatsWeekProps extends StatsSectionProps {
 const StatsWeek = ({ endDayKey, dailyGoal, initialAnimation, incomingDayKey }: StatsWeekProps) => {
   const days = Array.from({ length: 7 }, (_, index) => {
     const dayKey = shiftDayKey(endDayKey, index - 6);
-    return { dayKey, summary: getDailySummary(loadMeals(dayKey), dailyGoal) };
+    const meals = loadMeals(dayKey);
+    return { dayKey, summary: getDailySummary(meals, dailyGoal) };
   });
 
   return (
@@ -31,13 +32,14 @@ const StatsWeek = ({ endDayKey, dailyGoal, initialAnimation, incomingDayKey }: S
       {metrics.map(({ key, label, className, Icon }) => {
         const values = days.map(({ summary }) => summary.eaten[key]);
         const limit = days[0].summary.limit[key];
-        const average = values.reduce((total, value) => total + value, 0) / values.length;
+        const nonZeroValues = values.filter((value) => value > 0);
+        const average = nonZeroValues.length ? Math.round(nonZeroValues.reduce((total, value) => total + value, 0) / nonZeroValues.length) : 0;
         const averageHeight = limit > 0 ? (average / limit) * 88 : 0;
 
         return (
-          <article class={`stats-chart stats-chart--${className}`} aria-label={`${label}: weekly average ${formatAmount(average)}`}>
+          <article class={`stats-chart stats-chart--${className}`} aria-label={nonZeroValues.length ? `${label}: weekly average ${average}` : `${label}: no non-zero values this week`}>
             <h3 class="sr-only">{label}</h3>
-            <div class="stats-chart__guide-row" style={{ bottom: `${averageHeight}%` }} aria-hidden="true" />
+            {nonZeroValues.length > 0 && <div class="stats-chart__guide-row" style={{ bottom: `${averageHeight}%` }} aria-hidden="true" />}
             <ol class="stats-chart__bars" aria-label={`Daily ${label} values`}>
               {days.map(({ dayKey }, index) => {
                 const barHeight = limit > 0 ? (values[index] / limit) * 88 : 0;
@@ -56,7 +58,7 @@ const StatsWeek = ({ endDayKey, dailyGoal, initialAnimation, incomingDayKey }: S
             </ol>
             <div class="stats-chart__summary">
               <Icon aria-hidden="true" size={23} strokeWidth={2.5} />
-              <p style={{ bottom: `${averageHeight}%` }}><span>avg</span><strong>{formatAmount(average)}</strong></p>
+              {nonZeroValues.length > 0 && <p style={{ bottom: `${averageHeight}%` }}><span>avg</span><strong>{average}</strong></p>}
             </div>
           </article>
         );

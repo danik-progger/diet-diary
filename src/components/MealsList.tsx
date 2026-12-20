@@ -21,9 +21,14 @@ export const MealsList = ({ openMealDialog, meals }: MealsListProps) => {
         const totals = entries.reduce((total, meal) => ({ calories: total.calories + getCalories(meal), protein: total.protein + meal.protein, fat: total.fat + meal.fat, carbs: total.carbs + meal.carbs }), { calories: 0, protein: 0, fat: 0, carbs: 0 });
         const Icon = kindIcons[kind];
         const label = labelFor(kind);
+        const cardAction = entries.length === 0 ? `Add ${label.toLowerCase()}` : entries.length === 1 ? `Edit ${label.toLowerCase()}` : `View ${label.toLowerCase()} entries`;
         return <article class={`meal-type-card meal-type-card--${kind.toLowerCase()}`} key={kind}>
-          <button class="meal-type-card__open" type="button" title={label} aria-label={`${label}, ${formatAmount(totals.calories)} calories, ${formatAmount(totals.protein)} protein, ${formatAmount(totals.fat)} fat, ${formatAmount(totals.carbs)} carbs. Add meal`} onClick={() => openMealDialog(undefined, kind)}>
-              <span class="meal-type-card__calories"><strong>{formatAmount(totals.calories)}</strong></span>
+          <button class="meal-type-card__open" type="button" title={cardAction} aria-label={entries.length ? `${cardAction}. ${formatAmount(totals.calories)} calories, ${formatAmount(totals.protein)} protein, ${formatAmount(totals.fat)} fat, ${formatAmount(totals.carbs)} carbs` : cardAction} onClick={() => {
+            if (entries.length === 1) openMealDialog(entries[0]);
+            else if (entries.length > 1) setSelectedKind(kind);
+            else openMealDialog(undefined, kind);
+          }}>
+              {totals.calories > 0 && <span class="meal-type-card__calories"><strong>{formatAmount(totals.calories)}</strong></span>}
               <span class="meal-type-card__macros" aria-hidden="true">
                 <span class="meal-type-card__macro meal-type-card__macro--protein">{totals.protein > 0 ? formatAmount(totals.protein) : <Drumstick size={17} strokeWidth={2.6} />}</span>
                 <span class="meal-type-card__macro meal-type-card__macro--fat">{totals.fat > 0 ? formatAmount(totals.fat) : <CakeSlice size={17} strokeWidth={2.6} />}</span>

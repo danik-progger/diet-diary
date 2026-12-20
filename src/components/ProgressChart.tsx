@@ -6,6 +6,7 @@ interface ProgressChartProps {
   title: string;
   value: number;
   max: number;
+  showNumbers: boolean;
   backgroundColor: string;
   fontColor: string;
   accentColor: string;
@@ -17,6 +18,7 @@ export const ProgressChart = ({
   title,
   value,
   max,
+  showNumbers,
   backgroundColor,
   fontColor,
   accentColor,
@@ -43,11 +45,11 @@ export const ProgressChart = ({
           : { backgroundColor: accentColor, height: `${progress}%` }}
       /></span>
       <h3 class="progress-chart__title">{title}</h3>
-      <span class="progress-chart__limit">{formatAmount(max)}</span>
+      {showNumbers && <span class="progress-chart__limit">{formatAmount(max)}</span>}
       <span class="progress-chart__icon" aria-hidden="true" style={{ color: accentColor }}><Icon size={22} strokeWidth={2.8} /></span>
-      <p class="progress-chart__value">
+      {showNumbers && <p class="progress-chart__value">
         <strong>{formatAmount(value)}</strong>
-      </p>
+      </p>}
     </article>
   );
 };
