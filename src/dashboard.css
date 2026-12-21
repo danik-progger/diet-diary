@@ -47,7 +47,8 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
   align-items: center;
   z-index: 2;
 }
-.diary-top button {
+.diary-top > * {
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,7 +60,7 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
   font-weight: 750;
   letter-spacing: inherit;
 }
-.diary-top button:first-child {
+.diary-top > span {
   justify-self: start;
   gap: 5px;
   border-radius: 17px;

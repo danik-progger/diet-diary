@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import "./App.css";
 import "./dashboard.css";
 import {
@@ -17,39 +17,18 @@ import {
 import { ChartsSection } from "./components/ChartsSection";
 import { AddMealModal } from "./components/AddMealModal";
 import { MealsList } from "./components/MealsList";
-import { Header } from "./components/Header";
 import { SettingsModal } from "./components/SettingsModal";
-import { StatsSection } from "./components/StatsSection";
-import { Footer } from "./components/Footer";
-import { ChatSection } from "./components/ChatSection";
-import { Settings, Crown, Zap } from "lucide-preact";
-
-function formatStatsRange(endDayKey: string) {
-  const format = (dayKey: string) => {
-    const [, month, day] = dayKey.split("-");
-    return `${day}.${month}`;
-  };
-
-  return `${format(shiftDayKey(endDayKey, -6))} – ${format(endDayKey)}`;
-}
+import { Crown, Zap } from "lucide-preact";
 
 function App() {
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    try { return window.localStorage.getItem("nutriday-theme") === "light" ? "light" : "dark"; }
-    catch { return "dark"; }
-  });
   const [todayDayKey, setTodayDayKey] = useState(getDayKey);
   const [mealDayKey, setMealDayKey] = useState(todayDayKey);
   const [dayDirection, setDayDirection] = useState<"older" | "newer">("newer");
   const [hasChangedDay, setHasChangedDay] = useState(false);
   const [meals, setMeals] = useState<Meal[]>(() => loadMeals(mealDayKey));
   const [dailyGoal, setDailyGoal] = useState(loadDailyGoal);
-  const [activeSection, setActiveSection] = useState<"food" | "chat" | "health">("food");
-  const [isStatsView, setIsStatsView] = useState(false);
-  const [statsEndDayKey, setStatsEndDayKey] = useState(mealDayKey);
   const [editingMeal, setEditingMeal] = useState<Meal | null | undefined>();
   const [addingKind, setAddingKind] = useState<MealKind | undefined>();
-  const shellRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const settingsDialogRef = useRef<HTMLDialogElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -57,35 +36,6 @@ function App() {
   const summary = getDailySummary(meals, dailyGoal);
   const logState = getLogState(mealDayKey, meals, todayDayKey);
   const dayTitle = mealDayKey === todayDayKey ? "Today" : formatDayLabel(mealDayKey);
-  const home = !isStatsView && activeSection === "food";
-  const isChatView = !isStatsView && activeSection === "chat";
-  const headerTitle = isStatsView ? formatStatsRange(statsEndDayKey) : activeSection === "chat" ? "Chat" : dayTitle;
-
-  useLayoutEffect(() => {
-    const viewport = window.visualViewport;
-    const shell = shellRef.current;
-    if (!isChatView || !viewport || !shell) return;
-
-    // The visible viewport shrinks for the iOS keyboard even when 100dvh does not.
-    function fitViewport() {
-      if (!viewport || !shell) return;
-      shell.style.setProperty("--chat-viewport-height", `${viewport.height}px`);
-    }
-
-    fitViewport();
-    viewport.addEventListener("resize", fitViewport);
-    return () => {
-      viewport.removeEventListener("resize", fitViewport);
-      shell.style.removeProperty("--chat-viewport-height");
-    };
-  }, [isChatView]);
-
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = home ? "light" : theme;
-    try { window.localStorage.setItem("nutriday-theme", theme); }
-    catch { /* Storage may be unavailable. */ }
-  }, [theme, home]);
-
   useEffect(() => {
     saveMeals(meals, mealDayKey);
   }, [meals, mealDayKey]);
@@ -135,37 +85,21 @@ function App() {
     setMeals(next);
   }
 
-  function saveChatMeal(meal: Meal) {
-    const dayKey = getDayKey();
-    const currentMeals = dayKey === mealDayKey ? meals : loadMeals(dayKey);
-    if (currentMeals.some((entry) => entry.id === meal.id)) return;
-    const nextMeals = [...currentMeals, meal];
-    saveMeals(nextMeals, dayKey);
-    if (dayKey === mealDayKey) setMeals(nextMeals);
-  }
-
   function deleteMeal() {
     if (!editingMeal) return;
     setMeals((currentMeals) => currentMeals.filter((meal) => meal.id !== editingMeal.id));
     dialogRef.current?.close();
   }
 
-  return (<>
-    <div ref={shellRef} class={`app-shell${isStatsView ? " app-shell--stats" : isChatView ? " app-shell--chat" : ""}`}>
+  return (
+    <div class="app-shell">
       <div class="status-bar" aria-hidden="true" />
-      {!home && <Header
-        title={headerTitle}
-        theme={theme}
-        streak={logState.streak}
-        onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}
-      />}
       <main
         id="section-content"
-        class={home ? "day-view diary" : isStatsView ? "stats-view" : activeSection === "chat" ? "chat-view" : "day-view"}
-        tabIndex={isStatsView ? -1 : 0}
-        aria-label={isStatsView ? `Weekly statistics ending ${dayTitle}.` : activeSection === "chat" ? "Chat with your nutrition coach." : activeSection === "health" ? "Health section." : `Meals for ${dayTitle}. Swipe or use Left and Right Arrow keys to change the day.`}
+        class="day-view diary"
+        tabIndex={0}
+        aria-label={`Meals for ${dayTitle}. Swipe or use Left and Right Arrow keys to change the day.`}
         onKeyDown={(event) => {
-          if (isStatsView || activeSection !== "food") return;
           if (event.key === "ArrowLeft") {
             event.preventDefault();
             changeDay(-1);
@@ -176,12 +110,10 @@ function App() {
           }
         }}
         onTouchStart={(event) => {
-          if (isStatsView || activeSection !== "food") return;
           const touch = event.touches[0];
           swipeStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
         }}
         onTouchEnd={(event) => {
-          if (isStatsView || activeSection !== "food") return;
           const start = swipeStart.current;
           const end = event.changedTouches[0];
           swipeStart.current = null;
@@ -192,7 +124,7 @@ function App() {
           changeDay(deltaX < 0 ? -1 : 1);
         }}
         onWheel={(event) => {
-          if (isStatsView || activeSection !== "food" || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+          if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
           event.preventDefault();
           const gesture = wheelGesture.current;
           const now = performance.now();
@@ -208,17 +140,14 @@ function App() {
           changeDay(gesture.deltaX < 0 ? -1 : 1);
         }}
       >
-        {isStatsView ? <StatsSection endDayKey={mealDayKey} dailyGoal={dailyGoal} onWeekChange={setStatsEndDayKey} /> : activeSection === "chat" ? null : activeSection === "health" ? <section class="section-placeholder"><h2>Health</h2><p>Health insights will live here.</p><button class="button health-settings-button" type="button" aria-haspopup="dialog" onClick={() => settingsDialogRef.current?.showModal()}><Settings aria-hidden="true" size={20} /> Settings</button></section> : <div key={mealDayKey} class={`diary-day${hasChangedDay ? ` day-view__content--${dayDirection}` : ""}`}>
+        <div key={mealDayKey} class={`diary-day${hasChangedDay ? ` day-view__content--${dayDirection}` : ""}`}>
           <header class="diary-top">
-            <button aria-label={`${logState.streak} day streak. Open statistics`} onClick={() => { setStatsEndDayKey(mealDayKey); setIsStatsView(true); }}><Crown size={21}/>{logState.streak}</button>
-            <button aria-label={dayTitle + ". Open chat"} onClick={() => setActiveSection("chat")}>{dayTitle}</button>
+            <span role="img" aria-label={`${logState.streak} day streak`}><Crown aria-hidden="true" size={21}/>{logState.streak}</span>
+            <h1>{dayTitle}</h1>
             <button aria-label="Daily limits" onClick={() => settingsDialogRef.current?.showModal()}><Zap size={19} strokeWidth={2.8}/></button>
           </header>
           <ChartsSection summary={summary} showNumbers />
           <MealsList openMealDialog={openMealDialog} meals={meals}/>
-        </div>}
-        <div class="chat-view__content" hidden={!isChatView}>
-          <ChatSection active={isChatView} onSaveMeal={saveChatMeal} />
         </div>
       </main>
       {editingMeal !== undefined && <AddMealModal
@@ -231,16 +160,6 @@ function App() {
       />}
       <SettingsModal ref={settingsDialogRef} dailyGoal={dailyGoal} onSave={setDailyGoal} />
     </div>
-    {!home && <Footer
-      activeSection={activeSection}
-      isStatsView={isStatsView}
-      onStatsClick={() => {
-        if (!isStatsView) setStatsEndDayKey(mealDayKey);
-        setIsStatsView(true);
-      }}
-      setActiveSection={(section) => { setActiveSection(section); setIsStatsView(false); }}
-    />}
-  </>
   );
 }
 

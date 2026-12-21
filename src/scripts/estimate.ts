@@ -1,6 +1,7 @@
 import { statedNutrition } from "./statedNutrition";
 import { createMeal, getCalories, suggestMealKind, type Meal } from "./nutrition";
-import type { ChatInput, Estimate } from "./chatHistory";
+type ChatInput = { message: string; images: string[] };
+type Estimate = { kind?: unknown; reply: string; meal: Meal | null; source?: "usda" | "label" };
 
 const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v4";
 
