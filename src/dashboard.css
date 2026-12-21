@@ -19,10 +19,8 @@
   pointer-events: none;
 }
 .app-shell:has(.diary) { padding-top: 0; }
-.app-shell:has(.diary)::before {
-  background: #8565e866;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+@media (display-mode: standalone) {
+  html:has(.diary), html:has(.diary) body { background: #8565e8; }
 }
 html:has(.diary) body { min-height: 0; overflow: hidden; }
 .diary, .diary ~ dialog { font-family: Bricolage, system-ui, sans-serif; letter-spacing: -.023em; }
