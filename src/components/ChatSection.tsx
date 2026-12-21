@@ -119,9 +119,15 @@ export const ChatSection = ({ active, onSaveMeal }: { active: boolean; onSaveMea
     }
   }
 
-  function save(meal: Meal) {
+  function save(meal: Meal, index: number) {
     try {
-      onSaveMeal(meal);
+      // A text clarification can refer to photos sent several messages earlier.
+      let photos = turns[index].images;
+      for (let i = index - 1; !photos.length && i >= 0; i--) {
+        if (turns[i].meal) break;
+        if (!turns[i].error) photos = turns[i].images;
+      }
+      onSaveMeal({ ...meal, images: photos });
       setTurns((current) => current.map((turn) => turn.meal?.id === meal.id ? { ...turn, saved: true } : turn));
       setError("");
     } catch {
@@ -160,7 +166,7 @@ export const ChatSection = ({ active, onSaveMeal }: { active: boolean; onSaveMea
                 </ul>
               </div>
               {turn.source && <p class="chat-result__note">{turn.source === "usda" ? "Nutrition data from USDA FoodData Central" : "Nutrition data from the label"}</p>}
-              <button class="chat-log-meal" type="button" disabled={turn.saved} onClick={() => turn.meal && save(turn.meal)}>
+              <button class="chat-log-meal" type="button" disabled={turn.saved} onClick={() => turn.meal && save(turn.meal, index)}>
                 {turn.saved ? "Logged" : `Log as ${turn.meal.type.toLowerCase()} today`}
               </button>
             </>}

@@ -79,7 +79,7 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
   const images = ["data:image/jpeg;base64,/9j/2Q==", "data:image/jpeg;base64,/9j/4A=="];
   const upstream = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
     choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
-      reply: "Estimated portions.", portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], labels: [],
+      summary: "Grilled chicken with white rice.", reply: "Estimated portions.", portions: [{ food: "chicken breast", grams: 100 }, { food: "white rice", grams: 200 }], labels: [],
     }) } }],
   }));
 
@@ -90,7 +90,9 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
       body: JSON.stringify({ message: "Chicken and rice", images }),
     }));
     expect(result.status).toBe(200);
-    expect(getCalories((await result.json()).meal)).toBe(419);
+    const { meal } = await result.json();
+    expect(getCalories(meal)).toBe(419);
+    expect(meal.description).toBe("Grilled chicken with white rice.");
     const [target, init] = upstream.mock.calls[0];
     expect(target).toBe("https://api.groq.com/openai/v1/chat/completions");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-key");
@@ -116,7 +118,7 @@ test("the Vercel route sends the meal and both photo parts to the hosted model",
 test("configured OpenAI provider receives photos and uses readable label totals", async () => {
   const upstream = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
     choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
-      kind: "Breakfast", reply: "One labeled serving.",
+      kind: "Breakfast", summary: "Yogurt with granola.", reply: "One labeled serving.",
       portions: [],
       labels: [
         { name: "Yogurt", servings: 1, calories: 140, protein: 12, carbs: 13, fat: 4 },
@@ -134,6 +136,7 @@ test("configured OpenAI provider receives photos and uses readable label totals"
     const result = await response.json();
     expect(result.source).toBe("label");
     expect(result.meal.type).toBe("Breakfast");
+    expect(result.meal.description).toBe("Yogurt with granola.");
     expect(getCalories(result.meal)).toBe(370);
     const [endpoint, init] = upstream.mock.calls[0];
     expect(endpoint).toBe("https://api.openai.com/v1/chat/completions");

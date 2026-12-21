@@ -5,9 +5,10 @@ import { calculatePortions, measuredPortions } from "./food-catalog.js";
 const mealEstimateSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "reply", "portions", "labels"],
+  required: ["kind", "summary", "reply", "portions", "labels"],
   properties: {
     kind: { type: "string", enum: [...mealKinds, "Main"] },
+    summary: { type: "string" },
     reply: { type: "string" },
     portions: {
       type: "array",
@@ -46,6 +47,7 @@ Do not invent hidden ingredients, serving counts, or nutrition numbers. For phot
 If a food or portion cannot reasonably be identified, return an empty portions list and ask a concise follow-up in reply.
 If every consumed food has an explicit nutrition label with all three readable macros, return one labels entry per food with the printed per-serving values and servings consumed. Leave portions empty for fully labeled meals.
 Use null for calories if they are absent. Never guess label values. Otherwise leave labels empty and identify foods by weight.
+Write summary as one short diary entry in the user's language (under 500 characters). Combine the photos and notes, preserving stated portions, preparation, changes and extras. Use natural food names, mark estimated quantities, and omit nutrition totals and commentary. Leave summary empty for clarification.
 Briefly explain assumptions or ask for clarification in reply, in the user's language when possible. Never claim the meal was saved.`;
 
 type HostedProvider = { key: string; provider: "groq" | "openai" };
@@ -69,15 +71,20 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
     return error("Describe a meal or attach a photo.", 400);
   }
 
-  const classify = (meal: Meal, kind?: unknown) => ({
-    meal: { ...meal, type: suggestMealKind(input.message as string, meal, kind, 12) },
+  const classify = (meal: Meal, kind?: unknown, summary?: unknown) => ({
+    meal: {
+      ...meal,
+      type: suggestMealKind(input.message as string, meal, kind, 12),
+      description: typeof summary === "string" && summary.trim() && summary.length <= 500
+        ? summary.trim() : meal.description,
+    },
     kind,
   });
   const images = [...new Set(input.images)];
   const measured = !images.length && measuredPortions(input.message.trim());
   if (measured) {
     const result = calculatePortions(measured, true);
-    if (result.meal) return Response.json({ reply: "", ...classify(result.meal), source: "usda" });
+    if (result.meal) return Response.json({ reply: "", ...classify(result.meal, undefined, input.message), source: "usda" });
   }
 
   if (hosted === null) return error("Hosted meal analysis needs an API key.", 503);
@@ -168,7 +175,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
         const calculatedCalories = labels.some((item) => item.calories === null);
         return Response.json({
           reply: calculatedCalories ? "Calories were calculated from the listed macros where the label omitted them." : "",
-          ...classify(meal, estimate.kind),
+          ...classify(meal, estimate.kind, estimate.summary),
           source: "label",
         });
       }
@@ -185,7 +192,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       reply: `I couldn’t verify nutrition for ${unmatched.join(", ")}. Can you confirm the food or share its nutrition label?`,
       meal: null,
     });
-    return Response.json({ reply, ...classify(meal, estimate.kind), source: "usda" });
+    return Response.json({ reply, ...classify(meal, estimate.kind, estimate.summary), source: "usda" });
   } catch {
     return error("I couldn't estimate this meal. Try again with a clear photo or a short description.", 502);
   }
