@@ -2,7 +2,7 @@ import { statedNutrition } from "./statedNutrition";
 import { createMeal, getCalories, suggestMealKind, type Meal } from "./nutrition";
 import type { ChatInput, Estimate } from "./chatHistory";
 
-const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v2";
+const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v3";
 
 async function estimateKey({ message, images }: ChatInput) {
   const input = new TextEncoder().encode(JSON.stringify([message.trim(), [...new Set(images)].sort()]));

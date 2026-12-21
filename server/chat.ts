@@ -87,7 +87,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       type: suggestMealKind(input.message as string, meal, kind, 12),
       title: typeof title === "string" && title.length <= 40 && validLanguage(title) ? title.trim() :
         english && title ? (validLanguage(meal.description || "") ? meal.description?.split(/[,(]/)[0].trim().split(/\s+/).slice(0,3).join(" ").slice(0,40) : "Meal") : undefined,
-      description: typeof summary === "string" && summary.trim() && summary.length <= 500 && validLanguage(summary)
+      description: typeof summary === "string" && summary.trim() && summary.length <= 500 && validLanguage(summary) && !(stated && statedNutrition(summary))
         ? summary.trim() : meal.description,
     },
     kind,
@@ -101,7 +101,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
   const measured = !images.length && measuredPortions(stated?.food ?? text);
   if (measured) {
     const result = calculatePortions(measured, true);
-    if (result.meal) return Response.json({ reply: "", ...classify(result.meal, undefined, stated?.food ?? text), source: "usda" });
+    if (result.meal) return Response.json({ reply: "", ...classify(result.meal, undefined, stated?.food ?? text), source: stated ? undefined : "usda" });
   }
 
   if (hosted === null) return error("Hosted meal analysis needs an API key.", 503);
@@ -172,7 +172,8 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
     if (typeof estimate?.reply !== "string" || estimate.reply.length > 2000 ||
       !Array.isArray(estimate.portions) || estimate.portions.length > 12) throw new Error("Invalid estimate");
 
-    const { reply, portions, labels } = estimate;
+    const { portions, labels } = estimate;
+    const reply = stated && statedNutrition(estimate.reply) ? "" : estimate.reply;
     if (!portions.length && Array.isArray(labels) && labels.length > 0 && labels.length <= 12 &&
       labels.every((item) => item && typeof item.name === "string" && item.name.trim() && item.name.length <= 120 &&
         Number.isFinite(item.servings) && item.servings > 0 && item.servings <= 50 &&
@@ -193,7 +194,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
         return Response.json({
           reply: calculatedCalories ? "Calories were calculated from the listed macros where the label omitted them." : "",
           ...classify(meal, estimate.kind, estimate.summary, estimate.title),
-          source: "label",
+          source: stated ? undefined : "label",
         });
       }
     }
@@ -213,7 +214,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       reply: `I couldn’t verify nutrition for ${unmatched.join(", ")}. Can you confirm the food or share its nutrition label?`,
       meal: null,
     });
-    return Response.json({ reply, ...classify(meal, estimate.kind, estimate.summary, estimate.title), source: "usda" });
+    return Response.json({ reply, ...classify(meal, estimate.kind, estimate.summary, estimate.title), source: stated ? undefined : "usda" });
   } catch {
     return error("I couldn't estimate this meal. Try again with a clear photo or a short description.", 502);
   }

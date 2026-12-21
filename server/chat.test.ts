@@ -149,7 +149,7 @@ test("configured OpenAI provider receives photos and uses readable label totals"
 test("typed macro amounts override photo estimates and English notes get English names", async () => {
   const upstream = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
     done: true, done_reason: "stop", message: {content: JSON.stringify({
-      title: "Свиная котлета", summary: "Свиная котлета", reply: "",
+      title: "Свиная котлета", summary: "Pork with 45 g protein", reply: "45 g protein",
       portions: [{food:"pork chop", grams:180}], labels:[]
     })}
   }));
@@ -157,6 +157,7 @@ test("typed macro amounts override photo estimates and English notes get English
     const {meal} = await (await submit("25 proteins", ["data:image/jpeg;base64,/9j/2Q=="])).json();
     expect(meal.protein).toBe(25);
     expect(meal.title).toMatch(/pork/i);
+    expect(meal.description).not.toContain("45 g protein");
     expect(meal.calories).toBe(100 + 9 * meal.fat + 4 * meal.carbs);
   } finally { upstream.mockRestore(); }
 });
