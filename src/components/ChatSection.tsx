@@ -1,24 +1,10 @@
 import { ArrowUp, ImagePlus, X } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { createMeal, formatAmount, getCalories, suggestMealKind, type Meal } from "../scripts/nutrition";
+import { formatAmount, getCalories, type Meal } from "../scripts/nutrition";
 import { prepareImage } from "../scripts/prepareImage";
 
-import { useChatHistory, combineInput, type ChatInput, type Estimate, type Turn } from "../scripts/chatHistory";
-const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v1";
-
-async function estimateKey({ message, images }: ChatInput) {
-  const input = new TextEncoder().encode(JSON.stringify([message.trim(), [...new Set(images)].sort()]));
-  const digest = await crypto.subtle.digest("SHA-256", input);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-function readEstimateCache(): [string, Estimate][] {
-  try {
-    const cache = JSON.parse(localStorage.getItem(estimateCacheKey) ?? "[]");
-    if (Array.isArray(cache)) return cache;
-  } catch { /* The estimate remains available when storage is blocked. */ }
-  return [];
-}
+import { useChatHistory, combineInput, type Turn } from "../scripts/chatHistory";
+import { requestEstimate } from "../scripts/estimate";
 
 export const ChatSection = ({ active, onSaveMeal }: { active: boolean; onSaveMeal: (meal: Meal) => void }) => {
   const { turns, setTurns, ready, historyError, clarification } = useChatHistory();
@@ -81,36 +67,10 @@ export const ChatSection = ({ active, onSaveMeal }: { active: boolean; onSaveMea
     }
 
     try {
-      const key = await estimateKey(input).catch(() => null);
+      const estimate = await requestEstimate(input, controller.signal);
       if (controller.signal.aborted) return;
-      const cache = key ? readEstimateCache() : [];
-      const cached = cache.find((entry) => Array.isArray(entry) && entry[0] === key)?.[1];
-      let result = cached;
-      if (!result) {
-        const response = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input),
-          signal: controller.signal,
-        });
-        result = await response.json().catch(() => null);
-        if (!response.ok) {
-          const failure = result as { error?: string } | undefined;
-          throw new Error(failure?.error ?? "Meal chat is unavailable. Try again.");
-        }
-      }
-      if (typeof result?.reply !== "string" || !("meal" in result)) throw new Error("The estimate could not be read. Try again.");
-      const meal = result.meal === null ? null : createMeal(result.meal ?? {});
-      if (result.meal !== null && !meal) throw new Error("The estimate could not be read. Try again.");
-      if (meal) meal.type = suggestMealKind(input.message, meal, result.kind, new Date().getHours());
-      const estimate = { kind: result.kind, reply: result.reply, meal, source: result.source };
-      if (meal && key && !cached) {
-        try {
-          localStorage.setItem(estimateCacheKey, JSON.stringify([[key, estimate], ...cache].slice(0, 30)));
-        } catch { /* Storage is optional. */ }
-      }
       finish(estimate);
-      clarification.current = meal ? null : input;
+      clarification.current = estimate.meal ? null : input;
     } catch (failure) {
       if (!controller.signal.aborted) finish({ error: failure instanceof Error ? failure.message : "Try again." });
     } finally {

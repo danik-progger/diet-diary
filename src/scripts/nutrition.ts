@@ -16,6 +16,7 @@ export interface Meal extends MacroValues {
   id: string;
   type: MealKind;
   calories?: number;
+  title?: string;
   description?: string;
   images?: string[];
 }
@@ -27,7 +28,7 @@ export interface DailySummary {
 }
 
 export const mealKinds: readonly MealKind[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
-export function suggestMealKind(message: string, meal: Meal, hint: unknown, hour: number): MealKind {
+export function suggestMealKind(message: string, meal: Omit<Meal, "id" | "type">, hint: unknown, hour: number): MealKind {
   const named = message.match(/\b(breakfast|lunch|dinner|snack)\b/gi)?.pop();
   const explicit = mealKinds.find(kind => kind.toLowerCase() === named?.toLowerCase());
   if (explicit) return explicit;
@@ -89,6 +90,7 @@ export function createMeal(input: Omit<Meal, "id" | "type"> & { type: string }):
 
   if (!mealKinds.includes(input.type as MealKind) || values.some((value) => !Number.isFinite(value) || value < 0) ||
     (input.calories !== undefined && (!Number.isFinite(input.calories) || input.calories < 0)) ||
+    (input.title !== undefined && (typeof input.title !== "string" || input.title.length > 40)) ||
     (input.description !== undefined && (typeof input.description !== "string" || input.description.length > 500)) ||
     (input.images !== undefined && !isMealImages(input.images))) {
     return null;
@@ -129,12 +131,13 @@ export function getEarliestLoggedDayKey(todayDayKey = getDayKey()) {
     .sort()[0] ?? todayDayKey;
 }
 
-export function getLogState(viewedDayKey: string, viewedMeals: readonly Meal[], todayDayKey = getDayKey()) {
+export function getLogState(viewedDayKey: string, viewedMeals: readonly Meal[], todayDayKey = getDayKey(), extraDays: string[] = []) {
   const savedMeals = readSavedMeals();
   const mealsByDay = Array.isArray(savedMeals) ? { [todayDayKey]: savedMeals } : savedMeals;
   const loggedDays = new Set(Object.keys(mealsByDay).filter((dayKey) => mealsByDay[dayKey].length > 0));
   if (viewedMeals.length) loggedDays.add(viewedDayKey);
   else loggedDays.delete(viewedDayKey);
+  for (const date of extraDays) loggedDays.add(date);
 
   let dayKey = loggedDays.has(todayDayKey) ? todayDayKey : shiftDayKey(todayDayKey, -1);
   let streak = 0;
@@ -186,6 +189,7 @@ export function isMeal(value: unknown): value is Meal {
     typeof meal.id === "string" &&
     mealKinds.includes(meal.type) &&
     (meal.calories === undefined || (Number.isFinite(meal.calories) && meal.calories >= 0)) &&
+    (meal.title === undefined || (typeof meal.title === "string" && meal.title.length <= 40)) &&
     (meal.description === undefined || (typeof meal.description === "string" && meal.description.length <= 500)) &&
     (meal.images === undefined || isMealImages(meal.images)) &&
     isMacroValues(meal)

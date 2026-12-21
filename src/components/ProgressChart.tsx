@@ -1,5 +1,5 @@
 import { formatAmount } from "../scripts/nutrition";
-import { CakeSlice, Carrot, Drumstick, Zap } from "lucide-preact";
+import { Avocado, Carrot, Drumstick, Zap } from "lucide-preact";
 
 interface ProgressChartProps {
   variant: "horizontal" | "vertical";
@@ -25,7 +25,7 @@ export const ProgressChart = ({
   icon,
 }: ProgressChartProps) => {
   const progress = max > 0 ? Math.min(Math.max((value / max) * 100, 0), 100) : 0;
-  const Icon = { zap: Zap, protein: Drumstick, fat: CakeSlice, carbs: Carrot }[icon];
+  const Icon = { zap: Zap, protein: Drumstick, fat: Avocado, carbs: Carrot }[icon];
 
   return (
     <article
@@ -48,7 +48,7 @@ export const ProgressChart = ({
       {showNumbers && <span class="progress-chart__limit">{formatAmount(max)}</span>}
       <span class="progress-chart__icon" aria-hidden="true" style={{ color: accentColor }}><Icon size={22} strokeWidth={2.8} /></span>
       {showNumbers && <p class="progress-chart__value">
-        <strong>{formatAmount(value)}</strong>
+        <strong style={{ fontSize: variant === "vertical" && value >= 999.5 ? "min(9vw, 36px)" : variant === "horizontal" && value >= 9999.5 ? "min(20vw, 85px)" : undefined }}>{formatAmount(Math.round(value))}</strong>
       </p>}
     </article>
   );

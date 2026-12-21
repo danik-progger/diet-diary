@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import "./App.css";
+import "./dashboard.css";
 import {
-  createMeal,
   formatDayLabel,
   getDayKey,
   getDailySummary,
-  getEarliestLoggedDayKey,
   getLogState,
   loadDailyGoal,
   loadMeals,
@@ -23,7 +22,7 @@ import { SettingsModal } from "./components/SettingsModal";
 import { StatsSection } from "./components/StatsSection";
 import { Footer } from "./components/Footer";
 import { ChatSection } from "./components/ChatSection";
-import { Settings } from "lucide-preact";
+import { Settings, Crown, Zap } from "lucide-preact";
 
 function formatStatsRange(endDayKey: string) {
   const format = (dayKey: string) => {
@@ -58,6 +57,7 @@ function App() {
   const summary = getDailySummary(meals, dailyGoal);
   const logState = getLogState(mealDayKey, meals, todayDayKey);
   const dayTitle = mealDayKey === todayDayKey ? "Today" : formatDayLabel(mealDayKey);
+  const home = !isStatsView && activeSection === "food";
   const isChatView = !isStatsView && activeSection === "chat";
   const headerTitle = isStatsView ? formatStatsRange(statsEndDayKey) : activeSection === "chat" ? "Chat" : dayTitle;
 
@@ -81,10 +81,10 @@ function App() {
   }, [isChatView]);
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = home ? "light" : theme;
     try { window.localStorage.setItem("nutriday-theme", theme); }
     catch { /* Storage may be unavailable. */ }
-  }, [theme]);
+  }, [theme, home]);
 
   useEffect(() => {
     saveMeals(meals, mealDayKey);
@@ -93,12 +93,12 @@ function App() {
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       const nextDayKey = getDayKey();
-      if (nextDayKey === todayDayKey) return;
+      if (editingMeal !== undefined || nextDayKey === todayDayKey) return;
       setTodayDayKey(nextDayKey);
       if (mealDayKey === todayDayKey) selectDay(nextDayKey, "newer");
     }, 60_000);
     return () => window.clearInterval(intervalId);
-  }, [mealDayKey, todayDayKey]);
+  }, [mealDayKey, todayDayKey, editingMeal]);
 
   useEffect(() => {
     saveDailyGoal(dailyGoal);
@@ -122,44 +122,17 @@ function App() {
 
   function changeDay(amount: number) {
     const nextDayKey = shiftDayKey(mealDayKey, amount);
-    if (nextDayKey >= getEarliestLoggedDayKey(todayDayKey) && nextDayKey <= todayDayKey) {
+    if (nextDayKey <= todayDayKey) {
       selectDay(nextDayKey, amount < 0 ? "older" : "newer");
     }
   }
 
-  function saveMeal(event: SubmitEvent) {
-    event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    const formData = new FormData(form);
-    let images: unknown;
-    try {
-      images = JSON.parse(String(formData.get("images") ?? "[]"));
-    } catch {
-      return;
-    }
-    const protein = Number(formData.get("protein"));
-    const carbs = Number(formData.get("carbs"));
-    const fat = Number(formData.get("fat"));
-    const calories = editingMeal && editingMeal.protein === protein && editingMeal.carbs === carbs && editingMeal.fat === fat
-      ? editingMeal.calories : undefined;
-    const meal = createMeal({
-      type: String(formData.get("type") ?? ""),
-      description: String(formData.get("description") ?? ""),
-      images: images as string[],
-      protein,
-      carbs,
-      fat,
-      calories,
-    });
-
-    if (!meal) {
-      return;
-    }
-
-    setMeals((currentMeals) => editingMeal
-      ? currentMeals.map((currentMeal) => currentMeal.id === editingMeal.id ? { ...meal, id: editingMeal.id } : currentMeal)
-      : [...currentMeals, meal]);
-    dialogRef.current?.close();
+  function saveMeal(meal: Meal) {
+    const next = editingMeal
+      ? meals.map(entry => entry.id === editingMeal.id ? { ...meal, id: entry.id } : entry)
+      : [...meals, meal];
+    saveMeals(next, mealDayKey);
+    setMeals(next);
   }
 
   function saveChatMeal(meal: Meal) {
@@ -179,15 +152,15 @@ function App() {
 
   return (<>
     <div ref={shellRef} class={`app-shell${isStatsView ? " app-shell--stats" : isChatView ? " app-shell--chat" : ""}`}>
-      <Header
+      {!home && <Header
         title={headerTitle}
         theme={theme}
         streak={logState.streak}
         onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")}
-      />
+      />}
       <main
         id="section-content"
-        class={isStatsView ? "stats-view" : activeSection === "chat" ? "chat-view" : "day-view"}
+        class={home ? "day-view diary" : isStatsView ? "stats-view" : activeSection === "chat" ? "chat-view" : "day-view"}
         tabIndex={isStatsView ? -1 : 0}
         aria-label={isStatsView ? `Weekly statistics ending ${dayTitle}.` : activeSection === "chat" ? "Chat with your nutrition coach." : activeSection === "health" ? "Health section." : `Meals for ${dayTitle}. Swipe or use Left and Right Arrow keys to change the day.`}
         onKeyDown={(event) => {
@@ -234,30 +207,30 @@ function App() {
           changeDay(gesture.deltaX < 0 ? -1 : 1);
         }}
       >
-        {isStatsView ? <StatsSection endDayKey={mealDayKey} dailyGoal={dailyGoal} onWeekChange={setStatsEndDayKey} /> : activeSection === "chat" ? null : activeSection === "health" ? <section class="section-placeholder"><h2>Health</h2><p>Health insights will live here.</p><button class="button health-settings-button" type="button" aria-haspopup="dialog" onClick={() => settingsDialogRef.current?.showModal()}><Settings aria-hidden="true" size={20} /> Settings</button></section> : <div key={mealDayKey} class={`day-view__content${hasChangedDay ? ` day-view__content--${dayDirection}` : ""}`}>
-          {activeSection === "food" ? <>
-          <ChartsSection summary={summary} showNumbers={logState.hasMeals} />
+        {isStatsView ? <StatsSection endDayKey={mealDayKey} dailyGoal={dailyGoal} onWeekChange={setStatsEndDayKey} /> : activeSection === "chat" ? null : activeSection === "health" ? <section class="section-placeholder"><h2>Health</h2><p>Health insights will live here.</p><button class="button health-settings-button" type="button" aria-haspopup="dialog" onClick={() => settingsDialogRef.current?.showModal()}><Settings aria-hidden="true" size={20} /> Settings</button></section> : <div key={mealDayKey} class={`diary-day${hasChangedDay ? ` day-view__content--${dayDirection}` : ""}`}>
+          <header class="diary-top">
+            <button aria-label={`${logState.streak} day streak. Open statistics`} onClick={() => { setStatsEndDayKey(mealDayKey); setIsStatsView(true); }}><Crown size={21}/>{logState.streak}</button>
+            <button aria-label={dayTitle + ". Open chat"} onClick={() => setActiveSection("chat")}>{dayTitle}</button>
+            <button aria-label="Daily limits" onClick={() => settingsDialogRef.current?.showModal()}><Zap size={19} strokeWidth={2.8}/></button>
+          </header>
+          <ChartsSection summary={summary} showNumbers />
           <MealsList openMealDialog={openMealDialog} meals={meals}/>
-          </> : <section class="section-placeholder">
-            <h2>{activeSection === "chat" ? "Chat" : "Health"}</h2>
-            <p>This section is coming soon.</p>
-          </section>}
         </div>}
         <div class="chat-view__content" hidden={!isChatView}>
           <ChatSection active={isChatView} onSaveMeal={saveChatMeal} />
         </div>
       </main>
-      <AddMealModal
+      {editingMeal !== undefined && <AddMealModal
         ref={dialogRef}
         meal={editingMeal ?? null}
         defaultKind={addingKind}
-        onSubmit={saveMeal}
+        onSave={saveMeal}
         onDelete={deleteMeal}
         onClose={() => setEditingMeal(undefined)}
-      />
+      />}
       <SettingsModal ref={settingsDialogRef} dailyGoal={dailyGoal} onSave={setDailyGoal} />
     </div>
-    <Footer
+    {!home && <Footer
       activeSection={activeSection}
       isStatsView={isStatsView}
       onStatsClick={() => {
@@ -265,7 +238,7 @@ function App() {
         setIsStatsView(true);
       }}
       setActiveSection={(section) => { setActiveSection(section); setIsStatsView(false); }}
-    />
+    />}
   </>
   );
 }

@@ -1,192 +1,144 @@
-import { CakeSlice, Carrot, Drumstick, ImagePlus, WandSparkles, X, Zap } from "lucide-preact";
-import type { SubmitEventHandler } from "preact";
+import { MealCover } from "./MealCover";
+import { ImagePlus, WandSparkles, X } from "lucide-preact";
 import { forwardRef } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { formatAmount, getCalories, mealKinds, type MacroValues, type Meal, type MealKind } from "../scripts/nutrition";
-
+import { createMeal, suggestMealKind, type Meal, type MealKind } from "../scripts/nutrition";
 import { prepareImage } from "../scripts/prepareImage";
+import { requestEstimate, reviseMeal } from "../scripts/estimate";
 
 interface AddMealModalProps {
   meal: Meal | null;
   defaultKind?: MealKind;
-  onSubmit: SubmitEventHandler<HTMLFormElement>;
+  onSave: (meal: Meal) => void;
   onDelete: () => void;
   onClose: () => void;
 }
 
-export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ meal, defaultKind, onSubmit, onDelete, onClose }, ref) => {
-  const kind = meal?.type ?? defaultKind;
+const fields = ["protein", "fat", "carbs"] as const;
+
+export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ meal, defaultKind, onSave, onDelete, onClose }, ref) => {
+  const [customTitle, setCustomTitle] = useState<string>();
+  const [description, setDescription] = useState("");
   const [images, setImages] = useState<string[]>(meal?.images ?? []);
-  const [imageError, setImageError] = useState("");
-  const [macros, setMacros] = useState<MacroValues>({ protein: meal?.protein ?? 0, fat: meal?.fat ?? 0, carbs: meal?.carbs ?? 0 });
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const calories = Object.values(macros).every((value) => Number.isFinite(value) && value >= 0) ? formatAmount(getCalories(macros)) : "—";
+  const [preview, setPreview] = useState<Meal | null>(meal);
+  const [baseline, setBaseline] = useState(meal);
+  const [values, setValues] = useState({ protein: String(meal?.protein ?? ""), fat: String(meal?.fat ?? ""), carbs: String(meal?.carbs ?? "") });
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState("");
+  const imageInput = useRef<HTMLInputElement>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const macros = { protein: Number(values.protein), fat: Number(values.fat), carbs: Number(values.carbs) };
+  const calories = baseline && fields.every((key) => macros[key] === baseline[key])
+    ? baseline.calories : undefined;
 
-  useEffect(() => {
-    setImages(meal?.images ?? []);
-    setImageError("");
-    setMacros({ protein: meal?.protein ?? 0, fat: meal?.fat ?? 0, carbs: meal?.carbs ?? 0 });
-  }, [meal?.id, defaultKind]);
+  const hasValues = fields.some((key) => values[key]);
+  const kind = meal?.type ?? defaultKind ?? suggestMealKind(description, { description, ...macros, calories }, undefined, new Date().getHours());
+  const draft = { ...(preview ?? { type: kind, description }), images, title: customTitle?.trim() || preview?.title || meal?.title, ...macros, calories };
 
-  async function addImages(files: File[]) {
+  function invalidateEstimate() {
+    if (meal || !preview) return;
+    setPreview(null);
+    setBaseline(null);
+    setValues({ protein: "", fat: "", carbs: "" });
+  }
+
+  async function attach(files: File[]) {
     if (!files.length) return;
-    if (images.length + files.length > 3) { setImageError("Up to three images per meal."); return; }
+    if (images.length + files.length > 2) return setStatus("Choose up to two photos.");
+    setBusy("Preparing…");
+    setStatus("");
     try {
       const added = await Promise.all(files.map(prepareImage));
-      setImages((current) => [...current, ...added].slice(0, 3));
-      setImageError("");
+      invalidateEstimate();
+      setImages([...images, ...added]);
     } catch (error) {
-      setImageError(error instanceof Error ? error.message : "Could not attach the image.");
+      setStatus(error instanceof Error ? error.message : "Could not attach the photo.");
+    } finally {
+      setBusy("");
     }
   }
 
-  return (<dialog
-    ref={ref}
-    class="meal-dialog meal-dialog--entry"
-    aria-labelledby="meal-dialog-title"
-    onClose={() => { setImages([]); setImageError(""); onClose(); }}
-    onClick={(event) => {
-      if (event.currentTarget === event.target) event.currentTarget.close();
-    }}
-  >
-    <div class="dialog-heading">
-      <h2 id="meal-dialog-title">{kind === "Snack" ? "Snacks" : kind ?? "Choose meal"}</h2>
-      <button
-        class="meal-dialog__close"
-        type="button"
-        aria-label="Close meal dialog"
-        onClick={(event) => event.currentTarget.closest("dialog")?.close()}
-      >
-        <X aria-hidden="true" size={22} strokeWidth={2.6} />
-      </button>
-    </div>
+  async function estimate() {
+    if (busy || controller.current) return;
+    const added = meal ? images.filter(image => !preview?.images?.includes(image)) : images
+    if (meal && !description.trim() && !added.length) return setStatus("Describe what changed first.");
+    if (!description.trim() && !images.length) return setStatus("Describe your meal or add a photo first.");
+    if (images.length > 2) return setStatus("AI can analyze up to two photos.");
+    const request = new AbortController();
+    controller.current = request;
+    setBusy("Analyzing…");
+    setStatus("");
+    try {
+      const { meal: result, reply } = meal
+        ? await reviseMeal({ ...draft, id: meal.id }, description.trim(), added, request.signal)
+        : await requestEstimate({ message: description.trim(), images }, request.signal);
+      if (request.signal.aborted) return;
+      if (!result) return setStatus(reply || "Add more detail and try again.");
+      setBaseline(result);
+      setPreview({ ...result, type: meal?.type ?? defaultKind ?? result.type, description: result.description || description.trim(), images });
+      if (meal) setDescription("");
+      setValues({ protein: String(result.protein), fat: String(result.fat), carbs: String(result.carbs) });
+    } catch (error) {
+      if (!request.signal.aborted) setStatus(error instanceof Error ? error.message : "Try again.");
+    } finally {
+      controller.current = null;
+      setBusy("");
+    }
+  }
 
-    <form
-      class="meal-form"
-      key={meal?.id ?? defaultKind ?? "new"}
-      onSubmit={onSubmit}
-      onInput={(event) => {
-        const input = event.target;
-        if (input instanceof HTMLInputElement) {
-          input.classList.toggle("meal-macro-input--zero", Number(input.value) === 0);
-          if (input.name === "protein" || input.name === "fat" || input.name === "carbs") {
-            setMacros((current) => ({ ...current, [input.name]: input.value === "" ? 0 : Number(input.value) }));
-          }
-        }
-      }}
-    >
-      {kind ? <input type="hidden" name="type" value={kind} /> : <label class="meal-type-field" htmlFor="meal-type">
-        <span class="sr-only">Meal type</span>
-        <select id="meal-type" name="type" autoComplete="off" defaultValue="" required>
-          <option value="" disabled>Meal type</option>
-          {mealKinds.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-      </label>}
-
-      <input type="hidden" name="images" value={JSON.stringify(images)} />
+  return <dialog ref={ref} class="meal-dialog meal-dialog--entry" aria-label={meal ? "Edit meal" : "New meal"}
+    onClose={onClose} onClick={e => { if (e.currentTarget === e.target) e.currentTarget.close(); }}>
+    <form id="meal-entry" class="meal-form" aria-busy={!!busy} onSubmit={event => {
+      event.preventDefault();
+      if (busy || !hasValues) return;
+      const entry = createMeal(draft);
+      if (!entry) return setStatus("Check your amounts.");
+      try {
+        onSave(meal ? { ...entry, id: meal.id } : entry);
+        event.currentTarget.closest("dialog")?.close();
+      } catch {
+        setStatus("Couldn’t save the meal. Check available storage and try again.");
+      }
+    }}>
       <div class="meal-description-field">
-        <label class="sr-only" htmlFor="meal-description">Description</label>
-        <textarea
-          id="meal-description"
-          name="description"
-          autoComplete="off"
-          maxLength={500}
-          placeholder="Describe your meal…"
-          defaultValue={meal?.description ?? ""}
-        />
-        <input
-          ref={imageInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          disabled
-          hidden
-          onChange={async (event) => {
-            await addImages(Array.from(event.currentTarget.files ?? []));
-            event.currentTarget.value = "";
-          }}
-        />
+        <textarea id="meal-description" aria-label="Description" name="description" maxLength={500} placeholder={meal ? "What changed? e.g. Add 30 g of cheese" : "Describe your meal or add photos…"} value={description}
+          disabled={!!busy} onInput={e => { invalidateEstimate(); setDescription(e.currentTarget.value); }} />
+        <input ref={imageInput} type="file" accept="image/*" multiple hidden onChange={e => {
+          const files = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = "";
+          void attach(files);
+        }} />
         <div class="meal-description-field__footer">
           <div class="meal-description-field__attachments">
-            <button class="meal-description-field__add-image" type="button" aria-label="Add images, coming soon" title="Coming soon" disabled onClick={() => imageInputRef.current?.click()}><ImagePlus aria-hidden="true" size={18} strokeWidth={2.2} /></button>
-            <div class="meal-description-field__images" aria-label="Attached images">
-              {images.map((image, index) => <span class="meal-description-field__image" key={`${index}-${image.length}`}>
-                <img src={image} alt={`Attached image ${index + 1}`} width="48" height="48" />
-                <button type="button" aria-label={`Remove image ${index + 1}`} onClick={() => setImages((current) => current.filter((_, imageIndex) => imageIndex !== index))}><X aria-hidden="true" size={12} /></button>
+            {images.length < 2 && <button class="meal-description-field__add-image" type="button" aria-label="Add photos" disabled={!!busy} onClick={() => imageInput.current?.click()}><ImagePlus size={18} /></button>}
+            <div class="meal-description-field__images">
+              {images.map((image, index) => <span class="meal-description-field__image" key={index}>
+                <img src={image} alt={`Meal photo ${index + 1}`} />
+                <button type="button" disabled={!!busy} aria-label={`Remove photo ${index + 1}`} onClick={() => { invalidateEstimate(); setImages(images.filter((_, i) => i !== index)); }}><X size={12} /></button>
               </span>)}
             </div>
           </div>
-          <button class="meal-description-field__wand" type="button" aria-label="Magic wand, coming soon" title="Coming soon" disabled><WandSparkles aria-hidden="true" size={18} strokeWidth={2.2} /></button>
+          <button class="meal-description-field__wand" type="button" disabled={!!busy} onClick={estimate} aria-label={busy || "Estimate with AI"}><WandSparkles size={18} aria-hidden="true" /></button>
         </div>
-        {imageError && <p class="meal-description-field__error" role="alert">{imageError}</p>}
       </div>
-
-      <label class="meal-macro-field meal-macro-field--protein" htmlFor="meal-protein">
-        <span class="meal-macro-field__label"><Drumstick aria-hidden="true" size={22} strokeWidth={2.6} /><span class="sr-only">Protein</span></span>
-        <input
-          class={(meal?.protein ?? 0) === 0 ? "meal-macro-input--zero" : ""}
-          id="meal-protein"
-          name="protein"
-          type="number"
-          autoComplete="off"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="0"
-          defaultValue={meal?.protein ?? 0}
-          onFocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.setSelectionRange(currentTarget.value.length, currentTarget.value.length))}
-          required
-        />
-      </label>
-
-      <label class="meal-macro-field meal-macro-field--fat" htmlFor="meal-fat">
-        <span class="meal-macro-field__label"><CakeSlice aria-hidden="true" size={22} strokeWidth={2.6} /><span class="sr-only">Fat</span></span>
-        <input
-          class={(meal?.fat ?? 0) === 0 ? "meal-macro-input--zero" : ""}
-          id="meal-fat"
-          name="fat"
-          type="number"
-          autoComplete="off"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="0"
-          defaultValue={meal?.fat ?? 0}
-          onFocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.setSelectionRange(currentTarget.value.length, currentTarget.value.length))}
-          required
-        />
-      </label>
-
-      <label class="meal-macro-field meal-macro-field--carbs" htmlFor="meal-carbs">
-        <span class="meal-macro-field__label"><Carrot aria-hidden="true" size={22} strokeWidth={2.6} /><span class="sr-only">Carbs</span></span>
-        <input
-          class={(meal?.carbs ?? 0) === 0 ? "meal-macro-input--zero" : ""}
-          id="meal-carbs"
-          name="carbs"
-          type="number"
-          autoComplete="off"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          placeholder="0"
-          defaultValue={meal?.carbs ?? 0}
-          onFocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.setSelectionRange(currentTarget.value.length, currentTarget.value.length))}
-          required
-        />
-      </label>
-
-      <output class="meal-calories" aria-label="Calories calculated from macros" aria-live="polite" title="Calculated from macros">
-        <Zap aria-hidden="true" size={22} strokeWidth={2.4} /><strong>{calories}</strong>
-      </output>
-
-      <div class="meal-form__actions">
-        {meal && <button class="meal-form__delete" type="button" onClick={onDelete}>Delete</button>}
-        <button class="meal-form__save" type="submit">Save</button>
+      <div class="meal-preview" role="group" aria-label="Meal card preview">
+        <MealCover meal={preview || hasValues ? draft : null} titleInput={title =>
+          <input class="cover-title" aria-label="Meal name" placeholder="Your meal" maxLength={40}
+            value={customTitle ?? title} onInput={e => setCustomTitle(e.currentTarget.value)}
+            onBlur={() => { if (!customTitle?.trim()) setCustomTitle(undefined); }} />
+        } input={name =>
+          <input class="cover-grams" aria-label={name + " in grams"} type="number" min="0" step={meal ? "any" : "1"} inputMode="numeric"
+            style={{ width: Math.max(1, values[name].length) + "ch", fontVariantNumeric: "tabular-nums" }}
+            placeholder="0" value={values[name]} disabled={!!busy} onFocus={e => e.currentTarget.select()}
+            onInput={e => setValues({ ...values, [name]: e.currentTarget.value })} />
+        } />
       </div>
+      <p class="meal-status" role="status">{status}</p>
     </form>
-  </dialog>);
+    <div class="meal-form__actions">
+        {meal && <button class="meal-form__delete" disabled={!!busy} type="button" onClick={onDelete}>Delete</button>}
+        <button class="meal-form__save" form="meal-entry" disabled={!!busy || !hasValues || (!!meal && !!description.trim())} type="submit">Save</button>
+    </div>
+  </dialog>;
 });

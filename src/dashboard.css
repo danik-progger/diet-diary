@@ -1,0 +1,104 @@
+@font-face {
+  font-family: Bricolage;
+  src: url(/bricolage.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+html:has(.diary) body { min-height: 0; overflow: hidden; }
+.diary, .diary ~ dialog { font-family: Bricolage, system-ui, sans-serif; letter-spacing: -.023em; }
+.diary {
+  max-width: 480px;
+  margin: auto;
+  height: 100dvh;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.diary-day {
+  position: relative;
+  min-height: 100%;
+  padding: 0 20px max(32px, env(safe-area-inset-bottom));
+  background: linear-gradient(#e6deff 260px, white 416px);
+}
+.diary-top {
+  position: absolute;
+  inset: 20px 20px auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  z-index: 2;
+}
+.diary-top button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: white;
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: inherit;
+}
+.diary-top button:first-child {
+  justify-self: start;
+  gap: 5px;
+  border-radius: 17px;
+  padding: 0 12px;
+  background: #ffffff32;
+  font-size: 18px;
+}
+.diary-top button:last-child {
+  justify-self: end;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: white;
+  color: #6741ca;
+}
+.diary .nutrition-charts { width: 100%; gap: 0; }
+.diary .progress-chart--horizontal {
+  margin: 0 -20px;
+  width: auto;
+  height: 319px;
+  border-radius: 0 0 38px 38px;
+  background: linear-gradient(#8565e8,#a68bf0 62%,#e6deff);
+}
+.diary .progress-chart--horizontal .progress-chart__fill {
+  background: linear-gradient(#5630cc,#774ee4 60%,#d4c6ff);
+  border-radius: 0 38px 38px 0;
+}
+.diary .progress-chart--horizontal .progress-chart__icon { display: none; }
+.diary .progress-chart--horizontal .progress-chart__value { bottom: 34%; }
+.diary .progress-chart--horizontal strong { font-size: min(28vw,110px); font-weight: 800; letter-spacing: .01em; }
+.diary .progress-chart--horizontal .progress-chart__limit { bottom: 66px; font-size: 28px; color: #ffffffe0; }
+.diary .nutrition-charts__macros { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: -31px; }
+.diary .progress-chart--vertical { width: 100%; height: 128px; border-radius: 38px; }
+.diary .progress-chart--vertical .progress-chart__fill { border-radius: 25px 25px 0 0; }
+.diary .progress-chart--vertical .progress-chart__clip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 52%, #ffffff18 75%, #ffffff70);
+}
+.diary .progress-chart--vertical .progress-chart__value { bottom: 31%; }
+.diary .progress-chart--vertical strong { font-size: min(12vw,48px); font-weight: 700; }
+.diary .progress-chart--vertical .progress-chart__limit { color: white; bottom: 12%; font-size: 14px; }
+.diary .progress-chart__icon { top: -5px; right: 0; width: 34px; height: 34px; }
+.diary .progress-chart__icon svg { width: 19px; height: 19px; }
+.diary .meal-types__heading { margin: 21px 0 16px; }
+.diary .meal-types__heading h2 { color: #6741ca; font-size: 22px; font-weight: 680; letter-spacing: -.035em; }
+.diary-stack button {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: var(--meal-height,290px);
+  border: 0;
+  border-radius: 42px;
+  background: #cabbff;
+  letter-spacing: inherit;
+  box-shadow: 0 5px 22px #48248512,0 0 0 1px #48248509;
+}
+.diary-stack button + button { margin-top: 8px; }
