@@ -220,3 +220,29 @@ test("Russian photo meal resolves patty variants without dropping the side", asy
     expect(await plate()).toBeNull();
   } finally { upstream.mockRestore(); }
 });
+
+test("a photo keeps its macros across names but weights get a separate estimate", async () => {
+  const {requestEstimate} = await import("../src/scripts/estimate");
+  const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const cache = new Map();
+  Object.defineProperty(globalThis, "localStorage", {configurable:true, value:{getItem:cache.get.bind(cache), setItem:cache.set.bind(cache)}});
+  let calls = 0;
+  const upstream = spyOn(globalThis,"fetch").mockImplementation(async () => Response.json({
+    reply:"", meal:{type:"Lunch", title:"Pork chop plate", protein:++calls === 1 ? 45 : 35, carbs:37, fat:25, calories:563}
+  }));
+  try {
+    const estimate = async (message:string) => (await requestEstimate({message,images:["photo"]}, new AbortController().signal)).meal;
+    const first = await estimate("");
+    for (const title of ["Котлета","Котлета с пюрешкой","Pork chop plate"]) {
+      expect(await estimate(title)).toMatchObject({title, protein:first!.protein, fat:25, carbs:37, calories:563});
+    }
+    expect(calls).toBe(1);
+    expect((await estimate("200 g pork"))?.protein).toBe(35);
+    await estimate("без масла");
+    expect(calls).toBe(3);
+  } finally {
+    upstream.mockRestore();
+    if (storage) Object.defineProperty(globalThis,"localStorage",storage);
+    else Reflect.deleteProperty(globalThis,"localStorage");
+  }
+});

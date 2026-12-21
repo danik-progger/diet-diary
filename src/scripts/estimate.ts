@@ -18,8 +18,16 @@ function readEstimateCache(): [string, Estimate][] {
   return [];
 }
 
+// A short dish name labels the photo. Quantities and change requests need their own estimate.
+function dishName(text: string) {
+  return text.length <= 40 && /^[\p{L}][\p{L}'’-]*(?: +[\p{L}'’-]+){0,4}$/u.test(text)
+    && !/(?:^| )(?:add|include|remove|plus|minus|subtract|without|no|extra|half|double|twice|less|more|only|one|two|three|small|large|добавь|убери|без|плюс|минус|половина|половину|удвой|только|два|две|три|больше|меньше)(?: |$)/iu.test(text);
+}
+
 export async function requestEstimate(input: ChatInput, signal: AbortSignal): Promise<Estimate> {
-  const key = await estimateKey(input).catch(() => null);
+  const text = input.message.trim();
+  const title = input.images.length && dishName(text) ? text : undefined;
+  const key = await estimateKey(title ? { ...input, message: "" } : input).catch(() => null);
   signal.throwIfAborted();
   const cache = key ? readEstimateCache() : [];
   const cached = cache.find((entry) => Array.isArray(entry) && entry[0] === key)?.[1];
@@ -50,6 +58,7 @@ export async function requestEstimate(input: ChatInput, signal: AbortSignal): Pr
       localStorage.setItem(estimateCacheKey, JSON.stringify([[key, estimate], ...cache].slice(0, 30)));
     } catch { /* Storage is optional. */ }
   }
+  if (meal && title) meal.title = title;
   return estimate;
 }
 
@@ -59,8 +68,7 @@ export async function reviseMeal(base: Meal, change: string, images: string[], s
   const scale = change.match(/^(?:i (?:only )?ate |make it )?(half|double|twice|\d+(?:\.\d+)?%)(?: (?:of )?(?:it|the portion|the meal))?[.!]?$/i);
   const macro = change.match(/^(add|remove|set) (\d+(?:\.\d+)?)\s*(?:g\s*)?(?:of )?(protein|fat|carbs|calories)$/i);
   const rename = change.match(/^(?:rename(?: to)?|назови|переименуй в)\s+(.{1,40})$/iu);
-  const singleName = /^\p{L}[\p{L}-]{0,39}$/u.test(change) && !/^(add|remove|subtract|double|half|twice|добавь|убери|половина|удвой)$/i.test(change);
-  if (!images.length && (rename || singleName))
+  if (!images.length && (rename || dishName(change)))
     return { reply: "", meal: { ...base, title: rename?.[1] ?? change } };
   let note = change;
   const stated = /^(add|remove|subtract|plus|minus)\b/i.test(change) ? null : statedNutrition(change);
