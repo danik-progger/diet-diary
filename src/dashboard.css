@@ -17,6 +17,12 @@
   background: white;
   pointer-events: none;
 }
+/* Give WebKit a solid edge inside the visible viewport even with zero safe inset. */
+@media (display-mode: standalone) {
+  .app-shell:has(.diary) .status-bar { height: calc(var(--status-height) + 12px); }
+  .diary-day { padding-top: 4px; }
+  .diary .diary-top { top: 24px; }
+}
 html:has(.diary) body { min-height: 0; overflow: hidden; }
 .diary, .diary ~ dialog { font-family: Bricolage, system-ui, sans-serif; letter-spacing: -.023em; }
 .diary {
