@@ -244,7 +244,7 @@ function App() {
           </section>}
         </div>}
         <div class="chat-view__content" hidden={!isChatView}>
-          <ChatSection onSaveMeal={saveChatMeal} />
+          <ChatSection active={isChatView} onSaveMeal={saveChatMeal} />
         </div>
       </main>
       <AddMealModal

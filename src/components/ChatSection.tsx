@@ -1,5 +1,5 @@
 import { ArrowUp, ImagePlus, X } from "lucide-preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createMeal, formatAmount, getCalories, suggestMealKind, type Meal } from "../scripts/nutrition";
 import { prepareImage } from "../scripts/prepareImage";
 
@@ -20,7 +20,7 @@ function readEstimateCache(): [string, Estimate][] {
   return [];
 }
 
-export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }) => {
+export const ChatSection = ({ active, onSaveMeal }: { active: boolean; onSaveMeal: (meal: Meal) => void }) => {
   const { turns, setTurns, ready, historyError, clarification } = useChatHistory();
   const [message, setMessage] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -31,12 +31,27 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
   const photoInput = useRef<HTMLInputElement>(null);
   const messages = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController | null>(null);
-
+  const opened = useRef(false);
+  const restoredCount = useRef(0);
 
   useEffect(() => () => request.current?.abort(), []);
-  useEffect(() => {
-    if (turns.length && messages.current) messages.current.scrollTop = messages.current.scrollHeight;
-  }, [turns.length, busy]);
+  if (!active || !opened.current) restoredCount.current = turns.length;
+
+  useLayoutEffect(() => {
+    const log = messages.current;
+    const opening = !opened.current;
+    opened.current = active && ready;
+    if (!opened.current || !log || !turns.length) return;
+    if (!opening) {
+      log.scrollTop = log.scrollHeight;
+      return;
+    }
+    const bottom = () => log.scrollTo({ top: log.scrollHeight, behavior: "instant" });
+    bottom();
+    const photos = Array.from(log.querySelectorAll("img")).filter(photo => !photo.complete);
+    photos.forEach(photo => photo.addEventListener("load", bottom, { once: true }));
+    return () => photos.forEach(photo => photo.removeEventListener("load", bottom));
+  }, [active, ready, turns.length, busy]);
 
   async function send(retryIndex?: number) {
     const previous = retryIndex === undefined ? null : turns[retryIndex];
@@ -120,7 +135,7 @@ export const ChatSection = ({ onSaveMeal }: { onSaveMeal: (meal: Meal) => void }
         <article class="chat-answer">
           <p>Describe what you ate or attach up to two photos. Include amounts if you know them.</p>
         </article>
-        {turns.map((turn, index) => <div class="chat-turn" key={turn.key[1]}>
+        {turns.map((turn, index) => <div class={index < restoredCount.current ? "chat-turn chat-turn--restored" : "chat-turn"} key={turn.key[1]}>
           {turn.images.length > 0 && <div class="chat-sent-photos">
             {turn.images.map((photo, index) => <img key={index} class="chat-photo" src={photo} alt={`Meal photo ${index + 1}`} />)}
           </div>}

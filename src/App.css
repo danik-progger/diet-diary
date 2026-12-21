@@ -208,6 +208,7 @@ html:has(.app-shell--chat) body {
   .chat-result > .chat-message__estimate { animation-delay: 120ms; }
   .chat-result > .chat-message__estimate + p { animation-delay: 170ms; }
   .chat-result > .chat-log-meal { animation-delay: 220ms; }
+  .chat-turn--restored :is(.chat-message, .chat-sent-photos img, .chat-result > *, [role="alert"]) { animation: none; }
   .chat-log-meal { transition: opacity 200ms ease; }
 }
 @keyframes chat-send {
