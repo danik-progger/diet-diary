@@ -5,6 +5,25 @@
   font-display: swap;
 }
 
+.app-shell {
+  --status-height: env(safe-area-inset-top, 0px);
+  padding-top: var(--status-height);
+}
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--status-height);
+  z-index: 10;
+  background: #8565e8;
+  pointer-events: none;
+}
+.app-shell:has(.diary) { padding-top: 0; }
+.app-shell:has(.diary)::before {
+  background: #8565e866;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
 html:has(.diary) body { min-height: 0; overflow: hidden; }
 .diary, .diary ~ dialog { font-family: Bricolage, system-ui, sans-serif; letter-spacing: -.023em; }
 .diary {
@@ -20,11 +39,11 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
   position: relative;
   min-height: 100%;
   padding: 0 20px max(32px, env(safe-area-inset-bottom));
-  background: linear-gradient(#e6deff 260px, white 416px);
+  background: linear-gradient(#e6deff calc(260px + var(--status-height)), white calc(416px + var(--status-height)));
 }
 .diary-top {
   position: absolute;
-  inset: 20px 20px auto;
+  inset: calc(var(--status-height) + 20px) 20px auto;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -62,16 +81,16 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
 .diary .progress-chart--horizontal {
   margin: 0 -20px;
   width: auto;
-  height: 319px;
+  height: calc(319px + var(--status-height));
   border-radius: 0 0 38px 38px;
-  background: linear-gradient(#8565e8,#a68bf0 62%,#e6deff);
+  background: linear-gradient(#8565e8 var(--status-height),#a68bf0 62%,#e6deff);
 }
 .diary .progress-chart--horizontal .progress-chart__fill {
   background: linear-gradient(#5630cc,#774ee4 60%,#d4c6ff);
   border-radius: 0 38px 38px 0;
 }
 .diary .progress-chart--horizontal .progress-chart__icon { display: none; }
-.diary .progress-chart--horizontal .progress-chart__value { bottom: 34%; }
+.diary .progress-chart--horizontal .progress-chart__value { bottom: 108px; }
 .diary .progress-chart--horizontal strong { font-size: min(28vw,110px); font-weight: 800; letter-spacing: .01em; }
 .diary .progress-chart--horizontal .progress-chart__limit { bottom: 66px; font-size: 28px; color: #ffffffe0; }
 .diary .nutrition-charts__macros { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin-top: -31px; }
