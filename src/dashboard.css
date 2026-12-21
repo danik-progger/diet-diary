@@ -15,17 +15,10 @@
   inset: 0 0 auto;
   height: var(--status-height);
   z-index: 10;
-  background: #8565e8;
+  background: white;
   pointer-events: none;
 }
 .app-shell:has(.diary) { padding-top: 0; }
-.app-shell:has(.diary)::before {
-  background: linear-gradient(#43326bc9, #43326b00);
-  height: calc(var(--status-height) * 1.35);
-}
-@media (display-mode: standalone) {
-  html:has(.diary), html:has(.diary) body { background: #8565e8; }
-}
 html:has(.diary) body { min-height: 0; overflow: hidden; }
 .diary, .diary ~ dialog { font-family: Bricolage, system-ui, sans-serif; letter-spacing: -.023em; }
 .diary {
@@ -41,7 +34,6 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
   position: relative;
   min-height: 100%;
   padding: 0 20px max(32px, env(safe-area-inset-bottom));
-  background: linear-gradient(#ac99df, #e6deff calc(260px + var(--status-height)), white calc(416px + var(--status-height)));
 }
 .diary-top {
   position: absolute;
