@@ -19,6 +19,10 @@
   pointer-events: none;
 }
 .app-shell:has(.diary) { padding-top: 0; }
+.app-shell:has(.diary)::before {
+  background: linear-gradient(#43326bc9, #43326b00);
+  height: calc(var(--status-height) * 1.35);
+}
 @media (display-mode: standalone) {
   html:has(.diary), html:has(.diary) body { background: #8565e8; }
 }
@@ -37,7 +41,7 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
   position: relative;
   min-height: 100%;
   padding: 0 20px max(32px, env(safe-area-inset-bottom));
-  background: linear-gradient(#e6deff calc(260px + var(--status-height)), white calc(416px + var(--status-height)));
+  background: linear-gradient(#ac99df, #e6deff calc(260px + var(--status-height)), white calc(416px + var(--status-height)));
 }
 .diary-top {
   position: absolute;
@@ -77,11 +81,11 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
 }
 .diary .nutrition-charts { width: 100%; gap: 0; }
 .diary .progress-chart--horizontal {
-  margin: 0 -20px;
+  margin: calc(var(--status-height) + 8px) -12px 0;
   width: auto;
-  height: calc(319px + var(--status-height));
-  border-radius: 0 0 38px 38px;
-  background: linear-gradient(#8565e8 var(--status-height),#a68bf0 62%,#e6deff);
+  height: 311px;
+  border-radius: 38px;
+  background: linear-gradient(#8565e8,#a68bf0 62%,#e6deff);
 }
 .diary .progress-chart--horizontal .progress-chart__fill {
   background: linear-gradient(#5630cc,#774ee4 60%,#d4c6ff);

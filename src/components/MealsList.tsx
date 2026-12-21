@@ -19,8 +19,9 @@ export function MealsList({ openMealDialog, meals }: MealsListProps) {
     const cards = Array.from(stack.querySelectorAll("button"));
     if (!cards.length) return;
     let step = 0;
+    let revealDistance = 1;
     function layout() {
-      const offset = viewport.scrollTop / (step - 14);
+      const offset = Math.max(0, viewport.scrollTop) / revealDistance;
       cards.forEach((card, index) => {
         const depth = Math.max(0, index - offset);
         const peek = Math.min(depth, 2);
@@ -32,11 +33,15 @@ export function MealsList({ openMealDialog, meals }: MealsListProps) {
       const height = Math.max(210, viewport.clientHeight - stack.offsetTop - 60);
       stack.style.setProperty("--meal-height", height + "px");
       step = height + 8;
+      // Leave room for the last card to settle before scrolling stops.
+      const travel = viewport.scrollHeight - viewport.clientHeight;
+      revealDistance = Math.max(1, Math.min(step - 14, (travel - 24) / Math.max(1, cards.length - 1)));
       layout();
     }
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(viewport);
+    observer.observe(viewport.querySelector(".nutrition-charts")!);
     viewport.addEventListener("scroll", layout);
     return () => { observer.disconnect(); viewport.removeEventListener("scroll", layout); };
   }, [meals]);
