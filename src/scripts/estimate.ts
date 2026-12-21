@@ -58,6 +58,10 @@ export async function reviseMeal(base: Meal, change: string, images: string[], s
   const fields = ["protein", "fat", "carbs", "calories"] as const;
   const scale = change.match(/^(?:i (?:only )?ate |make it )?(half|double|twice|\d+(?:\.\d+)?%)(?: (?:of )?(?:it|the portion|the meal))?[.!]?$/i);
   const macro = change.match(/^(add|remove|set) (\d+(?:\.\d+)?)\s*(?:g\s*)?(?:of )?(protein|fat|carbs|calories)$/i);
+  const rename = change.match(/^(?:rename(?: to)?|назови|переименуй в)\s+(.{1,40})$/iu);
+  const singleName = /^\p{L}[\p{L}-]{0,39}$/u.test(change) && !/^(add|remove|subtract|double|half|twice|добавь|убери|половина|удвой)$/i.test(change);
+  if (!images.length && (rename || singleName))
+    return { reply: "", meal: { ...base, title: rename?.[1] ?? change } };
   let note = change;
   const stated = /^(add|remove|subtract|plus|minus)\b/i.test(change) ? null : statedNutrition(change);
   if (stated?.error) return {meal:null, reply:stated.error};

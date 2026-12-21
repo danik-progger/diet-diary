@@ -9,6 +9,8 @@ function normalize(name: string) {
 }
 
 const aliases = new Map([
+  ["gravy", 2707149],
+  ["butter", 2710154],
   ["banana", 2709224],
   ["apple", 2709215],
   ["yogurt", 2705414],
@@ -42,6 +44,9 @@ const ids = new Map(catalog.map(({ row }) => [row[0], row]));
 
 function matchFood(food: string, exact: boolean) {
   const name = normalize(food);
+  // USDA SR28, NDB 02045. Fresh dill is absent from the survey catalog.
+  if (name === "dill" || name === "fresh dill" || name === "dill weed fresh")
+    return [2045, "Dill weed, fresh", 43, 3.46, 7.02, 1.12] as Food;
   const id = aliases.get(name);
   const match = id === undefined ? names.get(name) : ids.get(id);
   if (match || exact) return match;

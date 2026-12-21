@@ -78,7 +78,10 @@ export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ 
       if (reply.includes("≈")) setStatus(reply);
       setBaseline(result);
       setPreview({ ...result, type: meal?.type ?? defaultKind ?? result.type, description: result.description || description.trim(), images });
-      if (meal) setDescription("");
+      if (meal) {
+        setDescription("");
+        if (result.title !== draft.title) setCustomTitle(result.title);
+      }
       setValues({ protein: String(result.protein), fat: String(result.fat), carbs: String(result.carbs) });
     } catch (error) {
       if (!request.signal.aborted) setStatus(error instanceof Error ? error.message : "Try again.");

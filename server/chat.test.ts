@@ -191,3 +191,11 @@ test("Russian per-100-g overrides scale with the whole photo portion or typed we
       .toMatchObject({protein:25, fat:0, carbs:30, calories:220});
   } finally { upstream.mockRestore(); }
 });
+
+test("single dish name corrects the title without changing the meal", async () => {
+  const { reviseMeal } = await import("../src/scripts/estimate");
+  const base = {id:"1", type:"Lunch" as const, title:"Pork chop plate", calories:563, protein:45, fat:25, carbs:37};
+  const result = await reviseMeal(base, "Котлета", [], new AbortController().signal);
+  expect(result.meal).toEqual({...base, title:"Котлета"});
+  expect((await (await submit("30 g gravy, 10 g butter, 2 g dill")).json()).meal.calories).toBe(91);
+});
