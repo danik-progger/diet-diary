@@ -101,7 +101,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
   }
   const measured = !images.length && measuredPortions(stated?.food ?? text);
   if (measured) {
-    const result = calculatePortions(measured, true);
+    const result = await calculatePortions(measured, true);
     if (result.meal) return Response.json({ reply: "", ...classify(result.meal, undefined, stated?.food ?? text), source: stated ? undefined : "usda" });
   }
 
@@ -217,7 +217,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       if (entry) return Response.json({reply, ...classify(entry, estimate.kind, estimate.summary, estimate.title || "Meal")});
     }
     if (!portions.length) return Response.json({ reply: reply || "What food and portion did you have?", meal: null });
-    const { meal, unmatched } = calculatePortions(portions);
+    const { meal, unmatched } = await calculatePortions(portions);
     if (!meal) return Response.json({
       reply: `I couldn’t verify nutrition for ${unmatched.join(", ")}. Can you confirm the food or share its nutrition label?`,
       meal: null,

@@ -9,6 +9,12 @@ function normalize(name: string) {
 }
 
 const aliases = new Map([
+  ["cucumber", 2709784],
+  ["cucumbers", 2709784],
+  ["sliced cucumber", 2709784],
+  ["vegetable salad", 2709822],
+  ["mixed vegetable salad", 2709822],
+  ["garden salad", 2709822],
   ["gravy", 2707149],
   ["butter", 2710154],
   ["banana", 2709224],
@@ -62,13 +68,42 @@ function matchFood(food: string, exact: boolean) {
   return closest.length === 1 ? closest[0].row : undefined;
 }
 
-export function calculatePortions(portions: Portion[], exact = false) {
+async function fetchFood(query: string): Promise<Food | undefined> {
+  if (!query) return;
+  try {
+    const params = new URLSearchParams({
+      query, dataType: "SR Legacy,Survey (FNDDS)", pageSize: "20",
+      api_key: process.env.FDC_API_KEY || "DEMO_KEY",
+    });
+    const response = await fetch("https://api.nal.usda.gov/fdc/v1/foods/search?" + params,
+      { signal: AbortSignal.timeout(4000) });
+    if (!response.ok) return;
+    const { foods } = await response.json();
+    for (const item of foods) {
+      if (!Number.isInteger(item.fdcId) || typeof item.description !== "string") continue;
+      const name = normalize(item.description);
+      if (![query, query + " raw", query + "s raw"].includes(name)) continue;
+      const nutrient = (id: number) => item.foodNutrients.find(
+        (n: { nutrientId: number }) => n.nutrientId === id)?.value;
+      const row: Food = [item.fdcId, item.description, nutrient(1008), nutrient(1003), nutrient(1005), nutrient(1004)];
+      if (row.slice(2).every((v, i) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= (i ? 100 : 950))) return row;
+    }
+  } catch {
+    // Unavailable or incomplete USDA data must not become zero calories.
+  }
+}
+
+export async function calculatePortions(portions: Portion[], exact = false) {
   const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   const descriptions: string[] = [];
   const unmatched: string[] = [];
 
+  const rows = new Map(portions.map(({ food }) => [food, matchFood(food, exact)]));
+  await Promise.all([...rows].map(async ([food, row]) => {
+    if (!row) rows.set(food, await fetchFood(normalize(food)));
+  }));
   for (const { food, grams } of portions) {
-    const row = matchFood(food, exact);
+    const row = rows.get(food);
     if (!row) {
       unmatched.push(food);
       continue;

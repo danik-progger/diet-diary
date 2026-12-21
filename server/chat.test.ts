@@ -66,7 +66,7 @@ test("estimates a meal from text and two photos using local Ollama", async () =>
     expect((await submit("Rice")).status).toBe(503);
     upstream.mockRejectedValueOnce(new Error("Connection refused"));
     expect((await submit("Rice")).status).toBe(503);
-    expect(upstream).toHaveBeenCalledTimes(8);
+    expect(upstream).toHaveBeenCalledTimes(9);
   } finally {
     upstream.mockRestore();
   }
@@ -245,4 +245,17 @@ test("a photo keeps its macros across names but weights get a separate estimate"
     if (storage) Object.defineProperty(globalThis,"localStorage",storage);
     else Reflect.deleteProperty(globalThis,"localStorage");
   }
+});
+
+test("cucumber and vegetable salad resolve locally, missing ingredient uses USDA per 100g", async () => {
+  const { calculatePortions } = await import("./food-catalog");
+  const lookup = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({foods: [{
+    fdcId: 123, description: "Testfruit, raw",
+    foodNutrients: [1008,1003,1005,1004].map((nutrientId,i) => ({nutrientId,value:[40,1,9,0][i]})),
+  }]}));
+  try {
+    const result = await calculatePortions(["cucumber","vegetable salad","testfruit"].map(food => ({food,grams:50})));
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(result.meal?.calories).toBe(40);
+  } finally { lookup.mockRestore(); }
 });
