@@ -1,14 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="NutriDay icon">
-  <rect width="1024" height="1024" fill="#9768df"/>
-  <path d="M 420.12,169.10 A 355,355 0 0 1 854.90,420.12 L 748.65,448.59 A 245,245 0 0 0 448.59,275.35 Z" fill="#ff5580"/>
-  <circle cx="434.35" cy="222.22" r="55" fill="#ff5580"/>
-  <circle cx="801.78" cy="434.35" r="55" fill="#ff5580"/>
-  <path d="M 854.90,603.88 A 355,355 0 0 1 420.12,854.90 L 448.59,748.65 A 245,245 0 0 0 748.65,575.41 Z" fill="#ff9b19"/>
-  <circle cx="801.78" cy="589.65" r="55" fill="#ff9b19"/>
-  <circle cx="434.35" cy="801.78" r="55" fill="#ff9b19"/>
-  <path d="M 260.98,763.02 A 355,355 0 0 1 260.98,260.98 L 338.76,338.76 A 245,245 0 0 0 338.76,685.24 Z" fill="#16988b"/>
-  <circle cx="299.87" cy="724.13" r="55" fill="#16988b"/>
-  <circle cx="299.87" cy="299.87" r="55" fill="#16988b"/>
-  <circle cx="512" cy="512" r="174" fill="#ffffff"/>
-  <path d="M548 374 420 536h84l-35 114 135-170h-86l42-106Z" fill="#9768df"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 328" role="img" aria-label="NutriDay rabbit">
+  <linearGradient id="violet" x2="0" y2="1">
+    <stop stop-color="#b5a3ff"/>
+    <stop offset=".65" stop-color="#7455ea"/>
+    <stop offset="1" stop-color="#6347cc"/>
+  </linearGradient>
+  <rect width="328" height="328" fill="url(#violet)"/>
+  <g transform="translate(18 17) scale(.89)" fill="white">
+    <path d="M89 165C68 120 47 40 99 40C127 40 134 86 136 142Q146 140 156 142C160 93 187 70 219 89C247 106 241 151 223 148C212 147 205 132 198 130Q191 130 189 156C223 174 235 212 228 250C222 285 184 300 129 300C81 300 55 282 54 244C53 210 66 181 89 165Z"/>
+    <path d="M257 39Q260 52 272 54Q275 55 272 57Q260 59 257 72Q256 75 254 72Q251 59 239 57Q236 55 239 54Q251 52 254 39Q256 36 257 39Z"/>
+    <g fill="#171327">
+      <ellipse cx="114" cy="221" rx="7.5" ry="15"/>
+      <ellipse cx="151" cy="221" rx="7.5" ry="15"/>
+    </g>
+  </g>
 </svg>
