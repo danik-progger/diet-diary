@@ -43,7 +43,7 @@ const mealEstimateSchema = {
 const instructions = `Identify the food and edible grams of the entire meal, for lookup in USDA FoodData Central.
 Infer kind from the description, photos, portions and food combinations. Respect the user's stated meal. Use Breakfast for breakfast dishes, Snack for small bites, and Main for full meals when Lunch versus Dinner is unclear.
 Return an entry for each visible component with a short, generic English food name and grams.
-Prefer familiar names like "mashed potatoes", "coleslaw", "grilled chicken breast", or "white rice".
+For a generic котлета use "meat patty" and for картофельное пюре or пюрешка use "mashed potatoes". Keep preparation in the summary.\nPrefer familiar names like "mashed potatoes", "coleslaw", "grilled chicken breast", or "white rice".
 Keep relevant preparation details. Count different views of the same meal only once. Use supplied weights over visual estimates.
 Do not invent hidden ingredients, serving counts, or nutrition numbers. For photos use typical portions when plausible and say that they are estimated.
 If a food or portion cannot reasonably be identified, return an empty portions list and ask a concise follow-up in reply.

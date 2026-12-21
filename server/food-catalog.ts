@@ -25,9 +25,7 @@ const aliases = new Map([
   ["mashed potato", 2709492],
   // Generic meat patties use the USDA ground beef patty as a proxy.
   ["meat patty", 2705855],
-  ["grilled meat patty", 2705855],
   ["beef patty", 2705855],
-  ["grilled beef patty", 2705855],
   ["pork chop", 2705866],
   ["grilled pork chop", 2705866],
   ["pork cutlet", 2705866],
@@ -47,7 +45,9 @@ function matchFood(food: string, exact: boolean) {
   // USDA SR28, NDB 02045. Fresh dill is absent from the survey catalog.
   if (name === "dill" || name === "fresh dill" || name === "dill weed fresh")
     return [2045, "Dill weed, fresh", 43, 3.46, 7.02, 1.12] as Food;
-  const id = aliases.get(name);
+  // Only collapse cooking variants for known patty types, never fish or plant patties.
+  const patty = name.match(/^(?:(?:pan )?(?:fried|fryed|seared)|grilled|roasted|baked|cooked) (?:ground |minced )?(meat|beef) patt(?:y|ies)$/);
+  const id = aliases.get(patty ? patty[1] + " patty" : name);
   const match = id === undefined ? names.get(name) : ids.get(id);
   if (match || exact) return match;
 

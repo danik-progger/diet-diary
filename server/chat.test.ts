@@ -199,3 +199,24 @@ test("single dish name corrects the title without changing the meal", async () =
   expect(result.meal).toEqual({...base, title:"Котлета"});
   expect((await (await submit("30 g gravy, 10 g butter, 2 g dill")).json()).meal.calories).toBe(91);
 });
+
+test("Russian photo meal resolves patty variants without dropping the side", async () => {
+  let food = "fryed meat patty";
+  const upstream = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
+    done:true, done_reason:"stop", message:{content:JSON.stringify({
+      title:"Котлета с пюрешкой", reply:"", labels:[],
+      portions:[{food, grams:120},{food:"mashed potatoes", grams:150}]
+    })}
+  }));
+  try {
+    const plate = async () => (await (await submit("Котлета с пюрешкой", ["data:image/jpeg;base64,/9j/2Q=="])).json()).meal;
+    const meal = await plate();
+    expect(meal.title).toBe("Котлета с пюрешкой");
+    expect(meal.carbs).toBeGreaterThan(0);
+    expect(meal.protein).toBeGreaterThan(30);
+    for (food of ["fried meat patty", "pan-fried ground beef patty", "grilled meat patty"])
+      expect((await plate()).calories).toBe(meal.calories);
+    food = "fried mystery patty";
+    expect(await plate()).toBeNull();
+  } finally { upstream.mockRestore(); }
+});
