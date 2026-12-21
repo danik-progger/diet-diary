@@ -75,6 +75,7 @@ export const AddMealModal = forwardRef<HTMLDialogElement, AddMealModalProps>(({ 
         : await requestEstimate({ message: description.trim(), images }, request.signal);
       if (request.signal.aborted) return;
       if (!result) return setStatus(reply || "Add more detail and try again.");
+      if (reply.includes("≈")) setStatus(reply);
       setBaseline(result);
       setPreview({ ...result, type: meal?.type ?? defaultKind ?? result.type, description: result.description || description.trim(), images });
       if (meal) setDescription("");

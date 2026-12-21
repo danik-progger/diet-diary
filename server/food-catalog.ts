@@ -21,6 +21,11 @@ const aliases = new Map([
   ["roasted chicken breast", 2705956],
   ["grilled chicken breast", 2705968],
   ["mashed potato", 2709492],
+  // Generic meat patties use the USDA ground beef patty as a proxy.
+  ["meat patty", 2705855],
+  ["grilled meat patty", 2705855],
+  ["beef patty", 2705855],
+  ["grilled beef patty", 2705855],
   ["pork chop", 2705866],
   ["grilled pork chop", 2705866],
   ["pork cutlet", 2705866],

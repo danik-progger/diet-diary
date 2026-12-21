@@ -171,3 +171,23 @@ test("portion scaling, database fallback and explicit whole meal values", async 
   expect(whole.meal).toMatchObject({protein:25,carbs:30,fat:0,calories:225});
   expect((await (await submit("25 proteins per 100 g")).json()).meal).toBeNull();
 });
+
+test("Russian per-100-g overrides scale with the whole photo portion or typed weight", async () => {
+  const upstream = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
+    done: true, done_reason: "stop", message: {content: JSON.stringify({
+      title: "Котлета", reply: "", labels: [],
+      portions: [{food:"grilled meat patty", grams:120}, {food:"mashed potatoes", grams:150}, {food:"coleslaw", grams:80}]
+    })}
+  }));
+  try {
+    const photos = ["data:image/jpeg;base64,/9j/2Q=="];
+    const note = "25 грамм протеина на 100 грамм";
+    const result = await (await submit(note, photos)).json();
+    expect(result.meal.protein).toBe(88);
+    expect(result.meal.fat).toBeGreaterThan(0);
+    expect(result.reply).toContain("350 г");
+    expect((await (await submit(note + ", порция 200 г", photos)).json()).meal.protein).toBe(50);
+    expect((await (await submit("25 г белка, 0 г жира, 30 г углеводов", photos)).json()).meal)
+      .toMatchObject({protein:25, fat:0, carbs:30, calories:220});
+  } finally { upstream.mockRestore(); }
+});

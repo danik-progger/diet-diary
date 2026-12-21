@@ -75,10 +75,11 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
   }
 
   const text = input.message.trim();
-  const stated = text.includes("Original: {") ? null : statedNutrition(text);
-  if (stated?.error) return Response.json({reply: stated.error, meal: null});
+  let stated = text.includes("Original: {") ? null : statedNutrition(text);
+  const inferWeight = stated?.needsWeight && input.images.length > 0;
+  if (stated?.error && !inferWeight) return Response.json({reply: stated.error, meal: null});
   const english = /[a-z]/i.test(text) && !/[^\p{Script=Latin}\P{L}]/u.test(text);
-  const systemPrompt = english ? instructions + " The typed note is English. Return an English dish title, summary and reply, even for very short macro notes." : instructions;
+  const systemPrompt = inferWeight ? instructions + " Estimate edible grams for each visible food. The 100 g is a nutrition reference only, never the portion weight. Return portions, not labels." : english ? instructions + " The typed note is English. Return an English dish title, summary and reply, even for very short macro notes." : instructions;
   const validLanguage = (value: string) => !english || !/[^\p{Script=Latin}\P{L}]/u.test(value);
   const classify = (meal: Meal, kind?: unknown, summary?: unknown, title?: unknown) => ({
     meal: {
@@ -173,7 +174,8 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       !Array.isArray(estimate.portions) || estimate.portions.length > 12) throw new Error("Invalid estimate");
 
     const { portions, labels } = estimate;
-    const reply = stated && statedNutrition(estimate.reply) ? "" : estimate.reply;
+    let reply = stated && statedNutrition(estimate.reply) ? "" : estimate.reply;
+    if (inferWeight && !portions.length) return Response.json({reply: stated?.error, meal: null});
     if (!portions.length && Array.isArray(labels) && labels.length > 0 && labels.length <= 12 &&
       labels.every((item) => item && typeof item.name === "string" && item.name.trim() && item.name.length <= 120 &&
         Number.isFinite(item.servings) && item.servings > 0 && item.servings <= 50 &&
@@ -204,9 +206,15 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       Number.isFinite(portion.grams) && portion.grams > 0 && portion.grams <= 5000)) {
       throw new Error("Invalid portions");
     }
+    if (inferWeight) {
+      const grams = Math.round(portions.reduce((sum: number, item: { grams: number }) => sum + item.grams, 0));
+      stated = statedNutrition(text, grams);
+      if (stated?.error) return Response.json({reply: stated.error, meal: null});
+      reply = /[а-яё]/i.test(text) ? `По фото вся порция ≈ ${grams} г.` : `Estimated whole portion ≈ ${grams} g.`;
+    }
     if (stated?.complete) {
       const entry = createMeal({type:"Snack", ...stated.apply({protein:0,carbs:0,fat:0}), description:text.slice(0,500)});
-      if (entry) return Response.json({reply:"", ...classify(entry, estimate.kind, estimate.summary, estimate.title || "Meal")});
+      if (entry) return Response.json({reply, ...classify(entry, estimate.kind, estimate.summary, estimate.title || "Meal")});
     }
     if (!portions.length) return Response.json({ reply: reply || "What food and portion did you have?", meal: null });
     const { meal, unmatched } = calculatePortions(portions);
