@@ -145,3 +145,28 @@ test("configured OpenAI provider receives photos and uses readable label totals"
     upstream.mockRestore();
   }
 });
+
+test("typed macro amounts override photo estimates and English notes get English names", async () => {
+  const upstream = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
+    done: true, done_reason: "stop", message: {content: JSON.stringify({
+      title: "Свиная котлета", summary: "Свиная котлета", reply: "",
+      portions: [{food:"pork chop", grams:180}], labels:[]
+    })}
+  }));
+  try {
+    const {meal} = await (await submit("25 proteins", ["data:image/jpeg;base64,/9j/2Q=="])).json();
+    expect(meal.protein).toBe(25);
+    expect(meal.title).toMatch(/pork/i);
+    expect(meal.calories).toBe(100 + 9 * meal.fat + 4 * meal.carbs);
+  } finally { upstream.mockRestore(); }
+});
+
+test("portion scaling, database fallback and explicit whole meal values", async () => {
+  const scaled = await (await submit("250 g yogurt, per 100 g: 10 g protein, 6 g carbs, 2 g fat")).json();
+  expect(scaled.meal).toMatchObject({protein:25,carbs:15,fat:5,calories:205});
+  const partial = await (await submit("100 g banana, 25 proteins")).json();
+  expect(partial.meal).toMatchObject({protein:25,carbs:23,fat:0,calories:192});
+  const whole = await (await submit("400 g bowl, 25 proteins, 0 fat, 30 carbs, 225 kcal for the whole meal")).json();
+  expect(whole.meal).toMatchObject({protein:25,carbs:30,fat:0,calories:225});
+  expect((await (await submit("25 proteins per 100 g")).json()).meal).toBeNull();
+});

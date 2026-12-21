@@ -1,3 +1,4 @@
+import { statedNutrition } from "../src/scripts/statedNutrition.js";
 import { createMeal, getCalories, isMealImages, mealKinds, suggestMealKind, type Meal } from "../src/scripts/nutrition.js";
 
 import { calculatePortions, measuredPortions } from "./food-catalog.js";
@@ -48,7 +49,7 @@ Do not invent hidden ingredients, serving counts, or nutrition numbers. For phot
 If a food or portion cannot reasonably be identified, return an empty portions list and ask a concise follow-up in reply.
 If every consumed food has an explicit nutrition label with all three readable macros, return one labels entry per food with the printed per-serving values and servings consumed. Leave portions empty for fully labeled meals.
 Use null for calories if they are absent. Never guess label values. Otherwise leave labels empty and identify foods by weight.
-Write title as a 1–3 word dish name in the user’s language, e.g. Chicken breast. No quantities or sentences.
+Use the language of the typed message, ignoring the photo language. For English notes including "25 proteins", always use English. Do not treat nutrition amounts as ingredient weights. Write title as a 1–3 word dish name in the user’s language, e.g. Chicken breast. No quantities or sentences.
 Write summary as one short diary entry in the user's language (under 500 characters). Combine the photos and notes, preserving stated portions, preparation, changes and extras. Use natural food names, mark estimated quantities, and omit nutrition totals and commentary. Leave summary empty for clarification.
 Briefly explain assumptions or ask for clarification in reply, in the user's language when possible. Never claim the meal was saved.`;
 
@@ -73,21 +74,34 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
     return error("Describe a meal or attach a photo.", 400);
   }
 
+  const text = input.message.trim();
+  const stated = text.includes("Original: {") ? null : statedNutrition(text);
+  if (stated?.error) return Response.json({reply: stated.error, meal: null});
+  const english = /[a-z]/i.test(text) && !/[^\p{Script=Latin}\P{L}]/u.test(text);
+  const systemPrompt = english ? instructions + " The typed note is English. Return an English dish title, summary and reply, even for very short macro notes." : instructions;
+  const validLanguage = (value: string) => !english || !/[^\p{Script=Latin}\P{L}]/u.test(value);
   const classify = (meal: Meal, kind?: unknown, summary?: unknown, title?: unknown) => ({
     meal: {
       ...meal,
+      ...stated?.apply?.(meal),
       type: suggestMealKind(input.message as string, meal, kind, 12),
-      title: typeof title === "string" && title.length <= 40 ? title.trim() : undefined,
-      description: typeof summary === "string" && summary.trim() && summary.length <= 500
+      title: typeof title === "string" && title.length <= 40 && validLanguage(title) ? title.trim() :
+        english && title ? (validLanguage(meal.description || "") ? meal.description?.split(/[,(]/)[0].trim().split(/\s+/).slice(0,3).join(" ").slice(0,40) : "Meal") : undefined,
+      description: typeof summary === "string" && summary.trim() && summary.length <= 500 && validLanguage(summary)
         ? summary.trim() : meal.description,
     },
     kind,
   });
   const images = [...new Set(input.images)];
-  const measured = !images.length && measuredPortions(input.message.trim());
+  if (stated?.complete && !images.length) {
+    const name = stated.food.replace(/\b(?:for the whole meal|total|per meal|and|with)\b/gi," ").replace(/\d+(?:[.,]\d+)?\s*g(?:rams?)?\b/gi," ").replace(/[^\p{L} -]/gu," ").trim().split(/\s+/).slice(0,3).join(" ");
+    const meal = createMeal({type:"Snack", ...stated.apply({protein:0,carbs:0,fat:0}), description:text.slice(0,500), title:name.slice(0,40) || "Meal"});
+    if (meal) return Response.json({reply:"", ...classify(meal, undefined, text, meal.title)});
+  }
+  const measured = !images.length && measuredPortions(stated?.food ?? text);
   if (measured) {
     const result = calculatePortions(measured, true);
-    if (result.meal) return Response.json({ reply: "", ...classify(result.meal, undefined, input.message), source: "usda" });
+    if (result.meal) return Response.json({ reply: "", ...classify(result.meal, undefined, stated?.food ?? text), source: "usda" });
   }
 
   if (hosted === null) return error("Hosted meal analysis needs an API key.", 503);
@@ -104,7 +118,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
           model: openai ? "gpt-4.1-mini" : "qwen/qwen3.8-27b",
           temperature: 0,
           messages: [
-            { role: "system", content: instructions },
+            { role: "system", content: systemPrompt },
             { role: "user", content: [
               { type: "text", text: message },
               ...images.map((url) => ({ type: "image_url", image_url: { url } })),
@@ -125,7 +139,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
           format: mealEstimateSchema,
           options: { temperature: 0, num_predict: 600 },
           messages: [
-            { role: "system", content: instructions },
+            { role: "system", content: systemPrompt },
             { role: "user", content: message, images: images.map((image) => image.slice("data:image/jpeg;base64,".length)) },
           ],
         }),
@@ -188,6 +202,10 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       portion.food.trim() && portion.food.length <= 120 &&
       Number.isFinite(portion.grams) && portion.grams > 0 && portion.grams <= 5000)) {
       throw new Error("Invalid portions");
+    }
+    if (stated?.complete) {
+      const entry = createMeal({type:"Snack", ...stated.apply({protein:0,carbs:0,fat:0}), description:text.slice(0,500)});
+      if (entry) return Response.json({reply:"", ...classify(entry, estimate.kind, estimate.summary, estimate.title || "Meal")});
     }
     if (!portions.length) return Response.json({ reply: reply || "What food and portion did you have?", meal: null });
     const { meal, unmatched } = calculatePortions(portions);

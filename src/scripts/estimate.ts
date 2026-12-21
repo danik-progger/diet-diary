@@ -1,7 +1,8 @@
+import { statedNutrition } from "./statedNutrition";
 import { createMeal, getCalories, suggestMealKind, type Meal } from "./nutrition";
 import type { ChatInput, Estimate } from "./chatHistory";
 
-const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v1";
+const estimateCacheKey = "nutriday-estimates-usda-2021-2023-v2";
 
 async function estimateKey({ message, images }: ChatInput) {
   const input = new TextEncoder().encode(JSON.stringify([message.trim(), [...new Set(images)].sort()]));
@@ -58,7 +59,11 @@ export async function reviseMeal(base: Meal, change: string, images: string[], s
   const scale = change.match(/^(?:i (?:only )?ate |make it )?(half|double|twice|\d+(?:\.\d+)?%)(?: (?:of )?(?:it|the portion|the meal))?[.!]?$/i);
   const macro = change.match(/^(add|remove|set) (\d+(?:\.\d+)?)\s*(?:g\s*)?(?:of )?(protein|fat|carbs|calories)$/i);
   let note = change;
-  if (scale) {
+  const stated = /^(add|remove|subtract|plus|minus)\b/i.test(change) ? null : statedNutrition(change);
+  if (stated?.error) return {meal:null, reply:stated.error};
+  if (stated?.apply) {
+    Object.assign(totals,stated.apply(totals));
+  } else if (scale) {
     const factor = /half/i.test(scale[1]) ? .5 : scale[1].endsWith("%") ? parseFloat(scale[1])/100 : 2;
     for (const key of fields) totals[key] = Math.round(totals[key] * factor);
   } else if (macro) {
