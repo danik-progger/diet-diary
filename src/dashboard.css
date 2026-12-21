@@ -9,8 +9,7 @@
   --status-height: env(safe-area-inset-top, 0px);
   padding-top: var(--status-height);
 }
-.app-shell::before {
-  content: "";
+.status-bar {
   position: fixed;
   inset: 0 0 auto;
   height: var(--status-height);
@@ -18,7 +17,6 @@
   background: white;
   pointer-events: none;
 }
-.app-shell:has(.diary)::before { display: none; }
 html:has(.diary) body { min-height: 0; overflow: hidden; }
 .diary, .diary ~ dialog { font-family: Bricolage, system-ui, sans-serif; letter-spacing: -.023em; }
 .diary {

@@ -152,6 +152,7 @@ function App() {
 
   return (<>
     <div ref={shellRef} class={`app-shell${isStatsView ? " app-shell--stats" : isChatView ? " app-shell--chat" : ""}`}>
+      <div class="status-bar" aria-hidden="true" />
       {!home && <Header
         title={headerTitle}
         theme={theme}
