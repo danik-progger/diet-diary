@@ -21,6 +21,16 @@ import { SettingsModal } from "./components/SettingsModal";
 import { Crown, Zap } from "lucide-preact";
 
 function App() {
+  useEffect(() => {
+    const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!theme) return;
+    const observer = new MutationObserver(() => {
+      theme.content = getComputedStyle(document.documentElement).getPropertyValue("--edge-color").trim() || "#ffffff";
+    });
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    return () => observer.disconnect();
+  }, []);
+
   const [todayDayKey, setTodayDayKey] = useState(getDayKey);
   const [mealDayKey, setMealDayKey] = useState(todayDayKey);
   const [dayDirection, setDayDirection] = useState<"older" | "newer">("newer");

@@ -7,19 +7,19 @@
 
 .app-shell {
   --status-height: env(safe-area-inset-top, 0px);
+  --bar-height: var(--status-height);
   padding-top: var(--status-height);
 }
 .status-bar {
   position: fixed;
   inset: 0 0 auto;
-  height: var(--status-height);
+  height: var(--bar-height);
   z-index: 10;
-  background: white;
   pointer-events: none;
 }
 /* Give WebKit a solid edge inside the visible viewport even with zero safe inset. */
 @media (display-mode: standalone) {
-  .app-shell:has(.diary) .status-bar { height: calc(var(--status-height) + 12px); }
+  .app-shell:has(.diary) { --bar-height: calc(var(--status-height) + 12px); }
   .diary .diary-day { padding-top: 4px; }
   .diary .diary-top { top: 24px; }
 }
@@ -120,3 +120,9 @@ html:has(.diary) body { min-height: 0; overflow: hidden; }
   box-shadow: 0 5px 22px #48248512,0 0 0 1px #48248509;
 }
 .diary-stack button + button { margin-top: 8px; }
+
+/* Paint the edge once so iOS samples the same color as the dialog backdrop. */
+html:has(.meal-dialog--entry[open]) { --edge-color: #9d98a8; background: var(--edge-color); }
+html:has(.settings-dialog[open]) { --edge-color: #383838; background: var(--edge-color); }
+.status-bar { background: var(--edge-color, white); }
+.meal-dialog::backdrop { top: var(--bar-height); }
