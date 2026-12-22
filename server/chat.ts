@@ -17,8 +17,10 @@ const mealEstimateSchema = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["food", "grams"],
-        properties: { food: { type: "string" }, grams: { type: "number" } },
+        required: ["food", "grams", "kcal100", "protein100", "carbs100", "fat100"],
+        properties: { food: { type: "string" }, grams: { type: "number" },
+          kcal100: { type: "number" }, protein100: { type: "number" },
+          carbs100: { type: "number" }, fat100: { type: "number" } },
       },
     },
     labels: {
@@ -45,8 +47,8 @@ Infer kind from the description, photos, portions and food combinations. Respect
 Return an entry for each visible component with a short, generic English food name and grams.
 For a generic котлета use "meat patty" and for картофельное пюре or пюрешка use "mashed potatoes". Keep preparation in the summary.\nPrefer familiar names like "mashed potatoes", "coleslaw", "grilled chicken breast", or "white rice".
 Keep relevant preparation details. Count different views of the same meal only once. Use supplied weights over visual estimates.
-Do not invent hidden ingredients, serving counts, or nutrition numbers. For photos use typical portions when plausible and say that they are estimated.
-If a food or portion cannot reasonably be identified, return an empty portions list and ask a concise follow-up in reply.
+For every portion including drinks, branded products, sauces and mixed dishes, estimate kcal100 (kcal), protein100, carbs100 and fat100 (grams) per 100 grams as prepared, never per serving. These are fallback estimates. Use the closest typical recipe if exact data is unavailable. Include every identifiable item once. Never invent hidden ingredients. For photos use typical portions when plausible and say that they are estimated.
+Use a typical serving when weight is unclear. Only if no food or drink can be identified, return an empty portions list and ask a concise follow-up in reply.
 If every consumed food has an explicit nutrition label with all three readable macros, return one labels entry per food with the printed per-serving values and servings consumed. Leave portions empty for fully labeled meals.
 Use null for calories if they are absent. Never guess label values. Otherwise leave labels empty and identify foods by weight.
 Use the language of the typed message, ignoring the photo language. For English notes including "25 proteins", always use English. Do not treat nutrition amounts as ingredient weights. Write title as a 1–3 word dish name in the user’s language, e.g. Chicken breast. No quantities or sentences.
@@ -125,7 +127,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
               ...images.map((url) => ({ type: "image_url", image_url: { url } })),
             ] },
           ],
-          max_completion_tokens: 1000,
+          max_completion_tokens: 1800,
           ...(openai ? {} : { reasoning_effort: "none" }),
           response_format: { type: "json_schema", json_schema: { name: "meal_estimate", strict: true, schema: mealEstimateSchema } },
         }),
@@ -138,7 +140,7 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
           model: "qwen2.5vl:3b",
           stream: false,
           format: mealEstimateSchema,
-          options: { temperature: 0, num_predict: 600 },
+          options: { temperature: 0, num_predict: 1800 },
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: message, images: images.map((image) => image.slice("data:image/jpeg;base64,".length)) },
@@ -217,12 +219,13 @@ export async function estimateMeal(request: Request, hosted?: HostedProvider | n
       if (entry) return Response.json({reply, ...classify(entry, estimate.kind, estimate.summary, estimate.title || "Meal")});
     }
     if (!portions.length) return Response.json({ reply: reply || "What food and portion did you have?", meal: null });
-    const { meal, unmatched } = await calculatePortions(portions);
+    const { meal, unmatched, estimated } = await calculatePortions(portions);
     if (!meal) return Response.json({
       reply: `I couldn’t verify nutrition for ${unmatched.join(", ")}. Can you confirm the food or share its nutrition label?`,
       meal: null,
     });
-    return Response.json({ reply, ...classify(meal, estimate.kind, estimate.summary, estimate.title), source: stated ? undefined : "usda" });
+    if (estimated.length) reply = [reply.includes("≈") ? reply : "", "≈ AI estimate: " + estimated.join(", ")].filter(Boolean).join(" ");
+    return Response.json({ reply, ...classify(meal, estimate.kind, estimate.summary, estimate.title), source: stated || estimated.length ? undefined : "usda" });
   } catch {
     return error("I couldn't estimate this meal. Try again with a clear photo or a short description.", 502);
   }

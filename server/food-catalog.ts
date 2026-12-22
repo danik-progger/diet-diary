@@ -2,13 +2,16 @@ import foods from "./usda-foods.json" with { type: "json" };
 import { createMeal } from "../src/scripts/nutrition.js";
 
 type Food = [id: number, name: string, calories: number, protein: number, carbs: number, fat: number];
-type Portion = { food: string; grams: number };
+type Portion = { food: string; grams: number; kcal100?: number; protein100?: number; carbs100?: number; fat100?: number };
 
 function normalize(name: string) {
   return name.toLowerCase().replace(/\bpotatoes\b/g, "potato").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 const aliases = new Map([
+  ["coffee brewed black", 2710375],
+  ["black coffee", 2710375],
+  ["americano", 2710375],
   ["cucumber", 2709784],
   ["cucumbers", 2709784],
   ["sliced cucumber", 2709784],
@@ -102,8 +105,15 @@ export async function calculatePortions(portions: Portion[], exact = false) {
   await Promise.all([...rows].map(async ([food, row]) => {
     if (!row) rows.set(food, await fetchFood(normalize(food)));
   }));
-  for (const { food, grams } of portions) {
-    const row = rows.get(food);
+  const estimated: string[] = [];
+  for (const { food, grams, kcal100, protein100, carbs100, fat100 } of portions) {
+    let row = rows.get(food);
+    if (!row && typeof kcal100 === "number" && kcal100 >= 0 && kcal100 <= 950 &&
+        typeof protein100 === "number" && typeof carbs100 === "number" && typeof fat100 === "number" &&
+        Math.min(protein100, carbs100, fat100) >= 0 && protein100 + carbs100 + fat100 <= 101) {
+      row = [0, food, kcal100, protein100, carbs100, fat100];
+      estimated.push(food);
+    }
     if (!row) {
       unmatched.push(food);
       continue;
@@ -126,7 +136,7 @@ export async function calculatePortions(portions: Portion[], exact = false) {
     carbs: Math.round(totals.carbs * 10) / 10,
     fat: Math.round(totals.fat * 10) / 10,
   });
-  return { meal, unmatched };
+  return { meal, unmatched, estimated };
 }
 
 export function measuredPortions(message: string) {

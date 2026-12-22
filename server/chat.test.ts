@@ -259,3 +259,18 @@ test("cucumber and vegetable salad resolve locally, missing ingredient uses USDA
     expect(result.meal?.calories).toBe(40);
   } finally { lookup.mockRestore(); }
 });
+
+test("USDA coffee plus an AI-only product survive a lookup outage", async () => {
+  const { calculatePortions } = await import("./food-catalog");
+  const lookup = spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
+  try {
+    const fallback = { kcal100: 200, protein100: 10, carbs100: 22, fat100: 8 };
+    const result = await calculatePortions([
+      { food: "coffee, brewed, black", grams: 300, ...fallback },
+      { food: "house biscuit", grams: 50, ...fallback },
+    ]);
+    expect(result.estimated).toEqual(["house biscuit"]);
+    expect(result.meal).toMatchObject({ calories: 103, protein: 5.4, carbs: 11, fat: 4.1 });
+    expect((await calculatePortions([{food:"house biscuit", grams:50, ...fallback, fat100:-1}])).meal).toBeNull();
+  } finally { lookup.mockRestore(); }
+});
